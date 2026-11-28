@@ -107,6 +107,10 @@ h3{font-weight:700;font-size:26px}
 .mebadge{position:absolute;right:-14px;bottom:-14px;width:96px;height:96px}
 .about p{font-size:19px;color:#d6d8cf;margin:18px 0 0}
 .chipsr{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.cert{display:flex;gap:16px;align-items:center;margin-top:24px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none;max-width:520px}
+.cert:hover,.cert:focus-visible{border-color:var(--acc)}
+.cert img{width:92px;height:auto;flex:none;border-radius:6px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.cert>span{display:flex;flex-direction:column;gap:4px;font-size:15px}.cert b{font-size:18px}.cert .mut{color:var(--mut);font-size:14px}.cert .acc{color:var(--acc);font-weight:700}
 .chipsr span{border:1px solid var(--acc);color:var(--acc);border-radius:20px;padding:5px 12px;font-weight:600;font-size:15px}
 .contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
 .cbox{background:var(--card);border-radius:18px;padding:26px;display:flex;flex-direction:column;gap:14px}
@@ -224,7 +228,11 @@ footer img{width:36px;height:36px;vertical-align:middle;margin-right:10px}
       <h2>Hej, jag är <span class="acc">Joachim</span></h2>
       <p>Jag är utbildad personlig tränare och kostrådgivare, och tränar mina klienter på Nordic Wellness i Upplands Väsby. Utöver gymmet brottas jag också själv.</p>
       <p>Idrotten har alltid varit en stor del av mitt liv. Jag har spelat innebandy och fotboll, brottas fortfarande och har tävlat inom fitness. I dag är jag också tränare för BSK F2019 Vit. Oavsett om ditt mål är att bli starkare, komma i form eller prestera bättre i din idrott bygger vi träningen kring dig.</p>
-      <div class="chipsr"><span>Utbildad PT</span><span>Kostrådgivare</span><span>Tävlat i fitness</span><span>Brottare</span><span>Innebandy och fotboll</span><span>Tränare BSK F2019 Vit</span></div>
+      <div class="chipsr"><span>Certifierad PT</span><span>Kostrådgivare</span><span>Tävlat i fitness</span><span>Brottare</span><span>Innebandy och fotboll</span><span>Tränare BSK F2019 Vit</span></div>
+      <a class="cert" href="img/pt-diplom.pdf" target="_blank" rel="noopener" aria-label="Öppna diplomet Certifierad Personlig Tränare som PDF">
+        <img src="img/pt-diplom-liten.webp" alt="Diplom: Certifierad Personlig Tränare, DS Personal Training School" width="140" height="198" loading="lazy">
+        <span><b>Certifierad Personlig Tränare</b><span class="mut">DS Personal Training School, 2015 · godkänd av EHFA, European Health &amp; Fitness Association</span><span class="acc">Visa diplomet ›</span></span>
+      </a>
       <div class="cta" style="margin-top:28px"><a class="btn pri" href="#kontakt">Hör av dig</a></div>
     </div>
   </div>
