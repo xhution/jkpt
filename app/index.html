@@ -665,13 +665,18 @@ async function teamPull(force){
   }catch(e){console.warn(e)}
 }
 async function loadTeams(){const r=await sb.from('teams').select('id,name,join_code,owner,created_at').order('created_at');if(r.error)throw r.error;TEAMS=r.data||[];return TEAMS}
+function openDeep(){const m=location.hash.match(/^#ovn-(.+)$/);if(!m||!ME)return;const id=decodeURIComponent(m[1]),e=EX(id);try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
+  if(!LIB.some(x=>x.id===id)&&!(S.custom||[]).some(x=>x.id===id))return;tab='ovn';exQ=e.n;exG='';DEEP={id,until:Date.now()+8000};render()}
+let DEEP=null;
+function deepAfter(){if(!DEEP||tab!=='ovn')return;if(Date.now()>DEEP.until){DEEP=null;return}const d=document.querySelector(`details.libi[data-exd="${CSS.escape(DEEP.id)}"]`);if(d&&!d.open){d.open=true;mountHolos(d);setTimeout(()=>d.scrollIntoView({block:'start'}),60)}}
+window.addEventListener('hashchange',openDeep);
 async function afterLogin(user){
   ME=user;hideAuth();lsSet('jk.last',{id:user.id,email:user.email});PROF=PROF||lsGet(UK('prof'),null);showWho();
   const cS=lsGet(UK('state'),null),cH=lsGet(UK('sessions'),null),cs=lsGet(UK('sync'),{});
   PEND=lsGet(UK('pend'),{w:[],wd:[]});lastState=cs.lastState||'';lastTeam=cs.lastTeam||'';lastTS=cs.lastTS||{};TID=cs.TID||null;
   const legacy=!cS?{S:lsGet('lyft.state',null),H:lsGet('lyft.sessions',[])}:null;
   if(cS&&Array.isArray(cS.plan)){S=cS;H=cH||[]}
-  render();if(!sb||navigator.onLine===false){setSync('off');return}
+  render();openDeep();if(!sb||navigator.onLine===false){setSync('off');return}
   setSync('wait');
   try{
     const [pr,sr,wr]=await Promise.all([sb.from('profiles').select('id,email,name,role').eq('id',ME.id).maybeSingle(),sb.from('user_state').select('data').eq('user_id',ME.id).maybeSingle(),sb.from('workouts').select('id,data').eq('user_id',ME.id).order('date',{ascending:false}).limit(5000)]);
@@ -1678,7 +1683,7 @@ function exList(){
   const l=allEx().filter(e=>(!exG||e.g===exG)&&(!q||e.n.toLowerCase().includes(q))).sort((a,b)=>a.n.localeCompare(b.n,'sv'));
   if(!l.length)return '<p class="empty">Ingen övning matchar.</p>';
   return l.map(e=>{const b=bestFor(e.id),hs=H.filter(s=>s.items.some(it=>it.ex===e.id)).slice(0,6),cu=(S.custom||[]).some(c=>c.id===e.id);
-    return `<details class="card libi"><summary><span class="lrow">${thumb(e)}<span><strong>${esc(e.n)}</strong><br><span class="tag">${esc(e.g)} · ${TYPES[e.t].n}</span>${b?`<br><span class="tag">Rekord ${esc(fmt(e.t,b.set))}</span>`:''}</span></span></summary><div style="margin-top:10px">${demo(e)}</div>${hs.length?hs.map(s=>{const it=s.items.find(i=>i.ex===e.id);return `<div class="hitem"><span class="mut sm">${fdate(s.date)}</span><div>${esc(summ(e.t,it.sets))}</div></div>`}).join(''):'<p class="mut">Inte loggad än.</p>'}${e.t!=='c'&&e.t!=='sp'?`<button class="btn" style="margin-top:8px" data-act="progex" data-ex="${esc(e.id)}">Progression: ${{double:'dubbel',linear:'linjär',step:'öka stegvis',none:'ingen'}[prog(e.id).r]}</button>`:''}${cu?`<button class="btn txt" data-act="delcustom" data-id="${esc(e.id)}">Ta bort egen övning</button>`:''}</details>`}).join('');
+    return `<details class="card libi" data-exd="${esc(e.id)}"><summary><span class="lrow">${thumb(e)}<span><strong>${esc(e.n)}</strong><br><span class="tag">${esc(e.g)} · ${TYPES[e.t].n}</span>${b?`<br><span class="tag">Rekord ${esc(fmt(e.t,b.set))}</span>`:''}</span></span></summary><div style="margin-top:10px">${demo(e)}</div>${hs.length?hs.map(s=>{const it=s.items.find(i=>i.ex===e.id);return `<div class="hitem"><span class="mut sm">${fdate(s.date)}</span><div>${esc(summ(e.t,it.sets))}</div></div>`}).join(''):'<p class="mut">Inte loggad än.</p>'}${e.t!=='c'&&e.t!=='sp'?`<button class="btn" style="margin-top:8px" data-act="progex" data-ex="${esc(e.id)}">Progression: ${{double:'dubbel',linear:'linjär',step:'öka stegvis',none:'ingen'}[prog(e.id).r]}</button>`:''}${cu?`<button class="btn txt" data-act="delcustom" data-id="${esc(e.id)}">Ta bort egen övning</button>`:''}</details>`}).join('');
 }
 /* ---------- statistik ---------- */
 const pad2=n=>String(n).padStart(2,'0');
@@ -2143,6 +2148,7 @@ function render(){
   if(tab==='stat')drawStats();
   if(tab==='lag'&&tSub==='spel'&&TID)peopleBox();
   if(tab==='pt')ptAfter();
+  deepAfter();
   mountHolos();
   document.querySelectorAll('.tabs button').forEach(b=>{if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('#liveDot').hidden=!S.active;tickEl();
@@ -2620,7 +2626,8 @@ function pdfLogoPrep(){if(PDFLOGO)return;const im=new Image();im.onload=()=>{try
 const MCV=document.createElement('canvas').getContext('2d');
 class Pdf{
   constructor(title){this.title=title;this.pages=[];this.y=0;this.useLogo=false}
-  add(){this.cur=[];this.pages.push(this.cur);return this}
+  add(){this.cur=[];this.pages.push(this.cur);this.cl=[];(this.lk=this.lk||[]).push(this.cl);return this}
+  link(x,y,w,h,url){this.cl.push({x,y,w,h,url})}
   rgb(c,s){return `${(c[0]/255).toFixed(3)} ${(c[1]/255).toFixed(3)} ${(c[2]/255).toFixed(3)} ${s}`}
   rect(x,y,w,h,c){this.cur.push(`${this.rgb(c,'rg')} ${x.toFixed(2)} ${(PH-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`)}
   line(x1,y1,x2,y2,c,w){this.cur.push(`${this.rgb(c,'RG')} ${w||0.6} w ${x1.toFixed(2)} ${(PH-y1).toFixed(2)} m ${x2.toFixed(2)} ${(PH-y2).toFixed(2)} l S`)}
@@ -2642,7 +2649,7 @@ Pdf.prototype.build=function(){const N=this.pages.length;this.pages.forEach((p,i
   const cat=add(''),pages=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const info=add(`<< /Title (${pdfStr(this.title)}) /Author (${pdfStr('Joachim Kantola PT')}) /Producer (JoachimKantola PT) >>`);
   let im=0;if(this.useLogo&&PDFLOGO)im=add(`<< /Type /XObject /Subtype /Image /Width 320 /Height 320 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${PDFLOGO.length} >>\nstream\n${PDFLOGO}\nendstream`);
-  const kids=[];this.pages.forEach(p=>{const c=p.join('\n'),cs=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >> /Contents ${cs} 0 R >>`))});
+  const kids=[];this.pages.forEach((p,pi)=>{const c=p.join('\n'),cs=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);const an=((this.lk||[])[pi]||[]).map(l=>add(`<< /Type /Annot /Subtype /Link /Rect [${l.x.toFixed(2)} ${(PH-l.y-l.h).toFixed(2)} ${(l.x+l.w).toFixed(2)} ${(PH-l.y).toFixed(2)}] /Border [0 0 0] /A << /Type /Action /S /URI /URI (${pdfStr(l.url)}) >> >>`));kids.push(add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >>${an.length?` /Annots [${an.map(a=>a+' 0 R').join(' ')}]`:''} /Contents ${cs} 0 R >>`))});
   objs[cat-1]=`<< /Type /Catalog /Pages ${pages} 0 R >>`;objs[pages-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
   let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
   const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${x}\n%%EOF\n`;
@@ -2656,13 +2663,14 @@ function pdfNote(doc,t){if(!t)return;const L=doc.wrap(t,10.5,0,PW-2*PM-26),h=L.l
 function pdfTable(doc,cols,rows){/* cols: [label,width,align] */
   const head=()=>{doc.rect(PM,doc.y,PW-2*PM,20,[24,24,24]);let x=PM;cols.forEach(([l,w,a])=>{doc.text(a==='right'?x+w-8:x+8,doc.y+13.5,l,{size:8.5,bold:1,c:[255,255,255],align:a==='right'?'right':undefined});x+=w});doc.y+=20};
   doc.need(46);head();
-  rows.forEach((r,ri)=>{const subs=r.map(v=>v&&typeof v==='object'?doc.wrap(v.sub||'',8,0,cols[0][1]-16):[]);r=r.map(v=>v&&typeof v==='object'?v.t:v);
+  rows.forEach((r,ri)=>{const subs=r.map(v=>v&&typeof v==='object'?doc.wrap(v.sub||'',8,0,cols[0][1]-16):[]),url=r[0]&&typeof r[0]==='object'?r[0].url:null;r=r.map(v=>v&&typeof v==='object'?v.t:v);
     const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map((l,i)=>l.length*12.5+subs[i].length*10.5))+9;
     if(doc.y+h>PH-52){doc.add();doc.header(false);head()}
-    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l,{size:9.5,bold:i===0,c:i===0?INK:[60,64,58],align:a==='right'?'right':undefined}));subs[i].forEach((l,k)=>doc.text(x+8,doc.y+14+L.length*12.5+k*10.5,l,{size:8,c:MUT}));x+=w});doc.y+=h});
+    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);if(url)doc.link(PM,doc.y,cols[0][1],h,url);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l+(i===0&&url&&k===L.length-1?'  ›':''),{size:9.5,bold:i===0,c:i===0?(url?GREEN:INK):[60,64,58],align:a==='right'?'right':undefined}));subs[i].forEach((l,k)=>doc.text(x+8,doc.y+14+L.length*12.5+k*10.5,l,{size:8,c:MUT}));x+=w});doc.y+=h});
   doc.line(PM,doc.y,PW-PM,doc.y,[200,205,195],0.6);doc.y+=14}
 function pdfH(doc,t,right){doc.need(92);doc.rect(PM,doc.y+2,4,18,[182,247,0]);doc.text(PM+12,doc.y+16,t,{size:15,bold:1,c:INK});if(right)doc.text(PW-PM,doc.y+16,right,{size:9.5,c:MUT,align:'right'});doc.y+=30}
 const sub=(who,from)=>[who?'För '+who:'',from?'Från '+from:'',new Date().toLocaleDateString('sv-SE',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · ');
+const exUrl=id=>location.origin+location.pathname+'#ovn-'+encodeURIComponent(id);
 const restOf=ex=>{const e=EX(ex);if(e.t==='c'||e.t==='sp')return '';if(e.t==='t')return '60 s';if(e.t==='bw')return '60 s';return ['Ben','Rygg','Bröst','Helkropp'].includes(e.g)?'2–3 min':'60–90 s'};
 function pdfKpis(doc,k){if(!k.length)return;const g=8,w=(PW-2*PM-g*(k.length-1))/k.length;k.forEach(([v,l],i)=>{const x=PM+i*(w+g);doc.rect(x,doc.y,w,58,DARK);doc.text(x+12,doc.y+30,String(v),{size:20,bold:1,c:[182,247,0]});doc.text(x+12,doc.y+47,l,{size:8.5,c:[230,233,226]})});doc.y+=74}
 function pdfTraining(title,days,note,who,from){
@@ -2676,10 +2684,10 @@ function pdfTraining(title,days,note,who,from){
     const line=[d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'',groups.slice(0,4).join(', ')].filter(Boolean).join(' · ');
     if(line){doc.need(18);doc.text(PM+12,doc.y+4,line,{size:11,bold:1,c:GREEN});doc.y+=16}
     if(its.length)pdfTable(doc,[['Övning',255],['Set × reps',95,'right'],['Vikt',70,'right'],['Vila',95,'right']],its.map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';
-      return [{t:e.n,sub:tip},num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'Egen',restOf(it.ex)]}))});
+      return [{t:e.n,sub:tip,url:exUrl(it.ex)},num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'Egen',restOf(it.ex)]}))});
   doc.need(40);doc.rect(PM,doc.y,PW-2*PM,30,DARK);doc.text(PM+12,doc.y+19,'Hela veckan',{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,doc.y+19,`${days.length} pass · ${nEx} övningar · ${nSet} set`,{size:9.5,c:[255,255,255],align:'right'});doc.y+=46;
   pdfH(doc,'Tips och regler');
-  ['Värm upp 5–10 minuter innan första övningen.','Vikt "Egen" betyder att du väljer en vikt där de sista repsen känns tunga men tekniken håller.','Klarar du alla reps i alla set: öka vikten lite nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:10,c:[50,54,48],maxw:PW-2*PM-10}));
+  ['Tryck på en grön övning så öppnas den i appen med 3D-visning och fler tips.','Värm upp 5–10 minuter innan första övningen.','Vikt "Egen" betyder att du väljer en vikt där de sista repsen känns tunga men tekniken håller.','Klarar du alla reps i alla set: öka vikten lite nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:10,c:[50,54,48],maxw:PW-2*PM-10}));
   doc.y+=6;doc.para(PM,'Känns något fel eller gör ont: sluta med övningen och hör av dig, så anpassar vi programmet.',{size:8.5,c:MUT});
   return doc}
 function pdfDiet(p,who){const d=p.data||{},doc=new Pdf(p.title||'Kostplan').add();doc.header(true,sub(who,p.coach_name));
