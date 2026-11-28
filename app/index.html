@@ -2668,7 +2668,7 @@ class Pdf{
   constructor(title){this.title=title;this.pages=[];this.y=0;this.useLogo=false}
   add(){this.cur=[];this.pages.push(this.cur);this.cl=[];(this.lk=this.lk||[]).push(this.cl);return this}
   link(x,y,w,h,url){this.cl.push({x,y,w,h,url})}
-  qr(x,y,s,url){const M=QRgen(url);if(!M)return;const n=M.length,q=3,m=s/(n+2*q);this.rect(x,y,s,s,[255,255,255]);const o=['0 0 0 rg'];
+  qr(x,y,s,url){const M=QRgen(url);if(!M)return;const n=M.length,q=2,m=s/(n+2*q);this.rect(x,y,s,s,[255,255,255]);const o=['0 0 0 rg'];
     for(let r=0;r<n;r++){let c=0;while(c<n){if(!M[r][c]){c++;continue}let e=c;while(e<n&&M[r][e])e++;const X=x+(q+c)*m,Y=PH-(y+(q+r+1)*m);o.push(`${X.toFixed(2)} ${Y.toFixed(2)} ${((e-c)*m+0.02).toFixed(2)} ${(m+0.02).toFixed(2)} re`);c=e}}
     o.push('f');this.cur.push(o.join('\n'));this.link(x,y,s,s,url)}
   rgb(c,s){return `${(c[0]/255).toFixed(3)} ${(c[1]/255).toFixed(3)} ${(c[2]/255).toFixed(3)} ${s}`}
@@ -2707,9 +2707,9 @@ function pdfTable(doc,cols,rows){/* cols: [label,width,align] */
   const head=()=>{doc.rect(PM,doc.y,PW-2*PM,20,[24,24,24]);let x=PM;cols.forEach(([l,w,a])=>{doc.text(a==='right'?x+w-8:x+8,doc.y+13.5,l,{size:8.5,bold:1,c:[255,255,255],align:a==='right'?'right':undefined});x+=w});doc.y+=20};
   doc.need(46);head();
   rows.forEach((r,ri)=>{const subs=r.map(v=>v&&typeof v==='object'&&!v.qr?doc.wrap(v.sub||'',8,0,cols[0][1]-16):[]),url=r[0]&&typeof r[0]==='object'?r[0].url:null;r=r.map(v=>v&&typeof v==='object'&&!v.qr?v.t:v);
-    const qrs=r.map(v=>v&&typeof v==='object'&&v.qr?v.qr:null);r=r.map(v=>v&&typeof v==='object'&&v.qr?'':v);const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map((l,i)=>l.length*12.5+subs[i].length*10.5),qrs.some(Boolean)?54:0)+9;
+    const qrs=r.map(v=>v&&typeof v==='object'&&v.qr?v.qr:null);r=r.map(v=>v&&typeof v==='object'&&v.qr?'':v);const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map((l,i)=>l.length*12.5+subs[i].length*10.5),qrs.some(Boolean)?36:0)+9;
     if(doc.y+h>PH-52){doc.add();doc.header(false);head()}
-    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);if(url)doc.link(PM,doc.y,cols[0][1],h,url);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l+(i===0&&url&&k===L.length-1?'  ›':''),{size:9.5,bold:i===0,c:i===0?(url?GREEN:INK):[60,64,58],align:a==='right'?'right':undefined}));subs[i].forEach((l,k)=>doc.text(x+8,doc.y+14+L.length*12.5+k*10.5,l,{size:8,c:MUT}));if(qrs[i])doc.qr(x+w-58,doc.y+4.5,54,qrs[i]);x+=w});doc.y+=h});
+    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);if(url)doc.link(PM,doc.y,cols[0][1],h,url);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l+(i===0&&url&&k===L.length-1?'  ›':''),{size:9.5,bold:i===0,c:i===0?(url?GREEN:INK):[60,64,58],align:a==='right'?'right':undefined}));subs[i].forEach((l,k)=>doc.text(x+8,doc.y+14+L.length*12.5+k*10.5,l,{size:8,c:MUT}));if(qrs[i])doc.qr(x+w-44,doc.y+4.5,36,qrs[i]);x+=w});doc.y+=h});
   doc.line(PM,doc.y,PW-PM,doc.y,[200,205,195],0.6);doc.y+=14}
 function pdfH(doc,t,right){doc.need(120);doc.rect(PM,doc.y+2,4,18,[182,247,0]);doc.text(PM+12,doc.y+16,t,{size:15,bold:1,c:INK});if(right)doc.text(PW-PM,doc.y+16,right,{size:9.5,c:MUT,align:'right'});doc.y+=30}
 const sub=(who,from)=>[who?'För '+who:'',from?'Från '+from:'',new Date().toLocaleDateString('sv-SE',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · ');
@@ -2726,7 +2726,7 @@ function pdfTraining(title,days,note,who,from){
     pdfH(doc,d.n||('Pass '+(i+1)),`${its.length} ${its.length===1?'övning':'övningar'} · ${setsOf(d)} set · ca ${minOf(d)} min`);
     const line=[d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'',groups.slice(0,4).join(', ')].filter(Boolean).join(' · ');
     if(line){doc.need(18);doc.text(PM+12,doc.y+4,line,{size:11,bold:1,c:GREEN});doc.y+=16}
-    if(its.length)pdfTable(doc,[['Övning',220],['Set × reps',85,'right'],['Vikt',62,'right'],['Vila',78,'right'],['Visa',70,'right']],its.map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';
+    if(its.length)pdfTable(doc,[['Övning',236],['Set × reps',85,'right'],['Vikt',62,'right'],['Vila',78,'right'],['Visa',54,'right']],its.map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';
       return [{t:e.n,sub:tip,url:exUrl(it.ex)},num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'Egen',restOf(it.ex),{qr:exUrl(it.ex)}]}))});
   doc.need(40);doc.rect(PM,doc.y,PW-2*PM,30,DARK);doc.text(PM+12,doc.y+19,'Hela veckan',{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,doc.y+19,`${days.length} pass · ${nEx} övningar · ${nSet} set`,{size:9.5,c:[255,255,255],align:'right'});doc.y+=46;
   pdfH(doc,'Tips och regler');
