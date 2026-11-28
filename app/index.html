@@ -292,6 +292,24 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 .fholo{position:absolute;inset:0}
 .fholo canvas{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
 .fholo::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(182,247,0,.04) 0 1px,transparent 1px 3px)}
+.ptc{border-left:6px solid var(--acc)}
+.ptday{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.ptday>div{min-width:0}.ptday .btn{flex:none}
+.cmts{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.cmt{background:rgba(182,247,0,.08);border-left:3px solid var(--acc);border-radius:8px;padding:8px 10px;margin-top:8px}
+.cmt p{margin:4px 0 0;white-space:pre-line}
+.pr.cm{background:none;padding:0 0 0 6px}
+.meal{margin:0;padding:12px 14px}
+.pthd,.ptrow{display:grid;grid-template-columns:minmax(0,1fr) 46px 64px 54px 34px;gap:6px;align-items:center}
+.pthd{font:700 11px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-top:10px}
+.ptrow{padding:6px 0;border-top:1px solid var(--line)}.ptrow span{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.ptrow input{min-height:40px;padding:6px;text-align:center}
+.lusvg{display:block;width:100%;max-width:360px;margin:12px auto 0}
+.lup{cursor:pointer}.lup:focus{outline:none}.lup:focus circle{stroke:#fff;stroke-width:1.4}
+.lub{display:inline-block;padding:6px 10px;border-radius:14px;border:1px solid var(--line);font-weight:600}
+.mtab{font-size:14px}.mtab th{font:700 11px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:left}
+.mtab td,.mtab th{padding:6px 4px}.mtab td:first-child{white-space:nowrap}
+.ptdh{display:grid;grid-template-columns:minmax(0,1fr) 116px 34px;gap:8px;align-items:center}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .imr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,11em);gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .btn[disabled]{opacity:.5}
@@ -659,6 +677,7 @@ async function afterLogin(user){
     lsSave();render();
     if(TID)await teamPull(true);
     await flush();
+    ptLoad();
     if(syncK==='wait')setSync('ok');
   }catch(e){console.warn(e);setSync(navigator.onLine===false?'off':'err')}
 }
@@ -699,7 +718,7 @@ const ROLE={admin:'Admin',coach:'Tränare',client:'Klient'};
 const APPURL=()=>location.origin+location.pathname;
 async function acctSheet(){
   if(!ME)return;const p=PROF||{},adm=p.role==='admin';
-  openSheet('Konto',`<div class="stack"><div class="signed"><span class="av on">${esc((dispName()[0]||'?').toUpperCase())}</span><span><b>Inloggad som ${esc(dispName())}</b><br><span class="mut sm">${esc(ME.email||'')}</span></span><span class="rtag ${esc(p.role||'client')}">${ROLE[p.role]||'Klient'}</span></div>${adm?'<p class="mut sm" style="margin:0">Du är admin, den högsta behörigheten. Du kan bjuda in personer, ändra roller och se alla klienters träning.</p>':''}<label class="pf"><span>Namn</span><input id="accn" value="${esc(p.name||'')}"></label><p class="mut sm" style="margin:0">${SYNC[syncK]||''}</p><button class="btn" data-act="logout">Logga ut</button></div>${adm?`<h3 style="margin:22px 0 6px">Bjud in en person</h3><div class="card stack" style="padding:12px"><label class="pf"><span>Behörighet</span><select id="invr"><option value="client">Klient</option><option value="coach">Tränare</option><option value="admin">Admin</option></select></label><input id="invn" placeholder="Namn, t.ex. Anna (valfritt)" aria-label="Namn"><button class="btn pri" data-act="invnew">Skapa inbjudan</button><div id="invout"></div><p class="mut sm" style="margin:0"><b>Klient:</b> sin egen träning. <b>Tränare:</b> kan även skapa och dela lag. <b>Admin:</b> allt, även användare och roller.</p></div><h3 style="margin:22px 0 6px">Väntande inbjudningar</h3><div id="invlist"><p class="mut">Laddar…</p></div><h3 style="margin:22px 0 6px">Användare</h3><div id="ulist"><p class="mut">Laddar…</p></div>`:''}`);
+  openSheet('Konto',`<div class="stack"><div class="signed"><span class="av on">${esc((dispName()[0]||'?').toUpperCase())}</span><span><b>Inloggad som ${esc(dispName())}</b><br><span class="mut sm">${esc(ME.email||'')}</span></span><span class="rtag ${esc(p.role||'client')}">${ROLE[p.role]||'Klient'}</span></div>${adm?'<p class="mut sm" style="margin:0">Du är admin, den högsta behörigheten. Du kan bjuda in personer, ändra roller och se alla klienters träning.</p>':''}${(p.role==='admin'||p.role==='coach')?'<button class="btn pri" data-act="ptopen2">Mina klienter: program, kost och pass</button>':''}<label class="pf"><span>Namn</span><input id="accn" value="${esc(p.name||'')}"></label><p class="mut sm" style="margin:0">${SYNC[syncK]||''}</p><button class="btn" data-act="logout">Logga ut</button></div>${adm?`<h3 style="margin:22px 0 6px">Bjud in en person</h3><div class="card stack" style="padding:12px"><label class="pf"><span>Behörighet</span><select id="invr"><option value="client">Klient</option><option value="coach">Tränare</option><option value="admin">Admin</option></select></label><input id="invn" placeholder="Namn, t.ex. Anna (valfritt)" aria-label="Namn"><button class="btn pri" data-act="invnew">Skapa inbjudan</button><div id="invout"></div><p class="mut sm" style="margin:0"><b>Klient:</b> sin egen träning. <b>Tränare:</b> kan även skapa och dela lag. <b>Admin:</b> allt, även användare och roller.</p></div><h3 style="margin:22px 0 6px">Väntande inbjudningar</h3><div id="invlist"><p class="mut">Laddar…</p></div><h3 style="margin:22px 0 6px">Användare</h3><div id="ulist"><p class="mut">Laddar…</p></div>`:''}`);
   if(adm){loadUsers();loadInvites()}
 }
 async function loadUsers(){const r=await sb.rpc('admin_clients');const el=$('#ulist');if(!el)return;if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta användare. Har du kört databaskod del 2?</p>';return}
@@ -1577,10 +1596,10 @@ function idagView(){
   const plan=S.plan[d]||[];
   let today;
   if(plan.length){
-    today=`<section class="card today"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 0">${esc(S.names[d]||'Dagens pass')}</h2><ul class="exl">${plan.map(id=>{const e=EX(id),l=lastFor(id),sg=suggest(id);return `<li><span>${esc(e.n)}</span><span>${sg?esc(summ(e.t,sg.sets))+' '+ARW[sg.dir]:l?esc(summ(e.t,l.sets)):'Ny'}</span></li>`}).join('')}</ul><button class="btn pri big" data-act="start" data-d="${d}">Starta pass</button></section><button class="btn big" style="margin-top:10px" data-act="logact">Logga fotboll, padel, brottning …</button>${teamToday()}`;
+    today=`<section class="card today"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 0">${esc(S.names[d]||'Dagens pass')}</h2><ul class="exl">${plan.map(id=>{const e=EX(id),l=lastFor(id),sg=suggest(id);return `<li><span>${esc(e.n)}</span><span>${sg?esc(summ(e.t,sg.sets))+' '+ARW[sg.dir]:l?esc(summ(e.t,l.sets)):'Ny'}</span></li>`}).join('')}</ul><button class="btn pri big" data-act="start" data-d="${d}">Starta pass</button></section><button class="btn big" style="margin-top:10px" data-act="logact">Logga fotboll, padel, brottning …</button>${teamToday()}${ptToday()}`;
   }else{
     const others=S.plan.map((p,i)=>p.length?`<button class="btn" data-act="start" data-d="${i}">${esc(S.names[i]||DAYS[i])}</button>`:'').join('');
-    today=`<section class="card today" style="border-left-color:var(--steel)"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 6px">Vilodag</h2><p class="mut" style="margin:0 0 12px">Vill du träna ändå? Välj ett pass ur schemat eller börja ett tomt.</p><div class="row">${others}<button class="btn" data-act="start" data-d="-1">Tomt pass</button></div><button class="btn pri big" style="margin-top:12px" data-act="logact">Logga en aktivitet</button></section>${teamToday()}`;
+    today=`<section class="card today" style="border-left-color:var(--steel)"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 6px">Vilodag</h2><p class="mut" style="margin:0 0 12px">Vill du träna ändå? Välj ett pass ur schemat eller börja ett tomt.</p><div class="row">${others}<button class="btn" data-act="start" data-d="-1">Tomt pass</button></div><button class="btn pri big" style="margin-top:12px" data-act="logact">Logga en aktivitet</button></section>${teamToday()}${ptToday()}`;
   }
   return `<div class="bellcap"><span class="big-n">${wk.length} ${wk.length===1?'pass':'pass'}</span><span class="mut sm">denna vecka, en skiva per pass</span></div>${bell(wk.slice().reverse().map(s=>KIND[kind(s)]))}<div class="week">${week}</div>${today}<div class="stats"><div><div class="big-n">${m30}</div><span>pass senaste 30 dagarna</span></div><div><div class="big-n">${v.toLocaleString('sv-SE')}</div><span>kg lyfta denna vecka</span></div><div><div class="big-n">${wk.reduce((a,s)=>a+(num(s.dur)||0),0)}</div><span>min träning denna vecka</span></div></div>`;
 }
@@ -1598,7 +1617,7 @@ function activeView(){
 function schemaView(){
   const days=DAYS.map((n,i)=>{const p=S.plan[i];return `<section class="card daycard"><div class="dh"><span class="dn">${DS[i]}</span><input id="dn-${i}" data-name="${i}" value="${esc(S.names[i])}" placeholder="${p.length?'Namn på passet':'Vilodag'}" aria-label="Namn på ${n}s pass">${p.length?`<button class="btn" data-act="start" data-d="${i}">Starta</button>`:'<span></span>'}</div>${p.length?`<ul class="pl">${(()=>{const lk=LK(i),gg=groups(p.map((x,j)=>!!lk[j]&&j<p.length-1));return p.map((id,j)=>`<li class="${gg[j]?'ssl':''}"><span>${gg[j]?`<b class="sslbl">${gg[j]}</b> `:''}${esc(EX(id).n)}</span>${j<p.length-1?`<button class="x lkb${lk[j]?' on':''}" data-act="lk" data-d="${i}" data-j="${j}" aria-pressed="${!!lk[j]}" aria-label="Superset med nästa övning"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>`:''}${j?`<button class="x" data-act="up" data-d="${i}" data-j="${j}" aria-label="Flytta upp">↑</button>`:''}<button class="x" data-act="rmplan" data-d="${i}" data-j="${j}" aria-label="Ta bort">×</button></li>`).join('')})()}</ul>`:''}<button class="btn" style="margin-top:8px" data-act="addplan" data-d="${i}">+ Övning</button></section>`}).join('');
   const rests=[60,90,120,180].map(s=>`<button class="btn${S.rest===s?' on':''}" data-act="setrest" data-v="${s}">${s<120?s+' s':s/60+' min'}</button>`).join('');
-  return `<p class="mut" style="margin:0">Din vecka. Dagar utan övningar är vilodagar.</p>${days}<p class="mut sm">Länkikonen gör en övning till superset med nästa. Vilotimern startar först efter sista övningen i ett superset.</p><h2>Vilotid mellan set</h2><div class="row">${rests}</div><h2>Ansträngning per set</h2><div class="row">${[['off','Av'],['rir','RIR'],['rpe','RPE']].map(([k,l])=>`<button class="btn${(S.eff||'off')===k?' on':''}" data-act="seteff" data-v="${k}">${l}</button>`).join('')}</div><p class="mut sm">RIR är hur många reps du hade kvar i tanken, RPE hur tungt det kändes på en skala 6–10. När du bockar av ett set väljer du ett värde. Går alla set lätt (RIR 3+ eller RPE 7 och lägre) ökar förslagen dubbelt så mycket nästa pass.</p>`;
+  return `<p class="mut" style="margin:0">Din vecka. Dagar utan övningar är vilodagar.</p><button class="btn big" style="margin-top:10px" data-act="remopen">🔔 Påminnelser i kalendern</button>${days}<p class="mut sm">Länkikonen gör en övning till superset med nästa. Vilotimern startar först efter sista övningen i ett superset.</p><h2>Vilotid mellan set</h2><div class="row">${rests}</div><h2>Ansträngning per set</h2><div class="row">${[['off','Av'],['rir','RIR'],['rpe','RPE']].map(([k,l])=>`<button class="btn${(S.eff||'off')===k?' on':''}" data-act="seteff" data-v="${k}">${l}</button>`).join('')}</div><p class="mut sm">RIR är hur många reps du hade kvar i tanken, RPE hur tungt det kändes på en skala 6–10. När du bockar av ett set väljer du ett värde. Går alla set lätt (RIR 3+ eller RPE 7 och lägre) ökar förslagen dubbelt så mycket nästa pass.</p>`;
 }
 let calM=null,calSel=null;
 const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
@@ -1628,8 +1647,8 @@ function calView(){
 <div class="legend" style="margin-top:10px"><span><b style="background:var(--acc)"></b>Styrka</span><span><b style="background:var(--teal)"></b>Kroppsvikt</span><span><b style="background:var(--vio)"></b>Tid</span><span><b style="background:var(--blue)"></b>Kondition</span><span><b style="background:var(--org)"></b>Aktivitet</span><span><b style="background:none;box-shadow:inset 0 0 0 1.5px var(--mut)"></b>Planerat</span><span><b style="background:#fff;border-radius:2px"></b>Lag</span></div>
 <h2>${cap(sd.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}))}</h2>${det}`;
 }
-const sessCard=s=>{const sets=s.items.reduce((a,it)=>a+it.sets.length,0),v=Math.round(vol(s)),prs=s.items.reduce((a,it)=>a+it.sets.filter(x=>x.pr).length,0);
-    return `<details class="card"><summary><span><strong>${esc(s.name)}</strong>${prs?`<span class="pr">${prs} PR</span>`:''}<br><span class="mut sm">${fdate(s.date)}</span></span><span class="hist-meta">${s.dur} min${s.items.every(it=>EX(it.ex).t==="sp")?"":` · ${sets} set`}${v?`<br>${v.toLocaleString('sv-SE')} kg`:''}</span></summary>${s.items.map(it=>{const e=EX(it.ex);return `<div class="hitem"><strong>${esc(e.n)}</strong><div class="mut">${it.sets.map(x=>esc(fmt(e.t,x)+effLbl(x.r))+(x.pr?'<span class="pr">PR</span>':'')).join(', ')}</div></div>`}).join('')}<button class="btn txt" data-act="delsess" data-id="${esc(s.id)}">Radera pass</button></details>`};
+const sessCard=(s,o)=>{o=o&&typeof o==='object'?o:null;const sets=s.items.reduce((a,it)=>a+it.sets.length,0),v=Math.round(vol(s)),prs=s.items.reduce((a,it)=>a+it.sets.filter(x=>x.pr).length,0);
+    return `<details class="card" data-w="${esc(s.id)}"><summary><span><strong>${esc(s.name)}</strong>${(o?o.cm:PT.cmts||[]).some(c=>c.workout_id===s.id)?'<span class="pr cm">💬</span>':''}${prs?`<span class="pr">${prs} PR</span>`:''}<br><span class="mut sm">${fdate(s.date)}</span></span><span class="hist-meta">${s.dur} min${s.items.every(it=>EX(it.ex).t==="sp")?"":` · ${sets} set`}${v?`<br>${v.toLocaleString('sv-SE')} kg`:''}</span></summary>${s.items.map(it=>{const e=EX(it.ex);return `<div class="hitem"><strong>${esc(e.n)}</strong><div class="mut">${it.sets.map(x=>esc(fmt(e.t,x)+effLbl(x.r))+(x.pr?'<span class="pr">PR</span>':'')).join(', ')}</div></div>`}).join('')}${cmtHtml(s,o)}${o&&o.ro?'':`<button class="btn txt" data-act="delsess" data-id="${esc(s.id)}">Radera pass</button>`}</details>`};
 function histView(){
   if(!H.length)return `${calView()}<div class="empty"><p>Inga sparade pass än.</p><p>Starta dagens pass under Idag så hamnar det här.</p></div>${backup()}`;
   const list=H.slice(0,100).map(sessCard).join('');
@@ -1714,6 +1733,7 @@ function statView(){
 <div class="fig"><svg id="bwFig" role="img" aria-label="Kroppsvikt över tid"></svg></div>
 <div class="stack"><div class="row nowrap"><input id="bwIn" inputmode="decimal" autocomplete="off" placeholder="Dagens vikt, kg" aria-label="Dagens vikt i kg"><button class="btn pri" data-act="addbw">Spara</button></div><div class="row nowrap"><input id="bwGoal" inputmode="decimal" autocomplete="off" placeholder="Målvikt, kg" value="${goal||''}" aria-label="Målvikt i kg"><button class="btn" data-act="setgoal">Sätt mål</button></div></div>
 ${recent.length?`<details style="margin-top:10px"><summary><span class="mut sm">Senaste vägningar</span></summary>${recent.map(x=>`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line)"><span>${fdate(dday(x.d))}</span><span><strong>${f1(x.kg)} kg</strong><button class="x" data-act="delbw" data-d="${x.d}" aria-label="Ta bort">×</button></span></div>`).join('')}</details>`:''}</div>
+<h2>Mått</h2><div class="card">${mattHtml(S,false)}<button class="btn" style="margin-top:10px" data-act="matadd">+ Logga mått</button></div>
 <h2>Aktivitet</h2><div class="card"><div class="kpis"><div><div class="big-n">${inPeriod}</div><span>pass på ${weeks} veckor</span></div><div><div class="big-n">${f1(inPeriod/weeks)}</div><span>pass per vecka</span></div><div><div class="big-n">${streak}</div><span>${streak===1?'vecka':'veckor'} i rad med pass</span></div></div><div class="heat" role="img" aria-label="Träningsdagar de senaste ${weeks} veckorna">${cells}</div><div class="legend"><span><b style="background:var(--acc)"></b>Styrka</span><span><b style="background:var(--teal)"></b>Kroppsvikt</span><span><b style="background:var(--vio)"></b>Tid</span><span><b style="background:var(--blue)"></b>Kondition</span><span><b style="background:var(--org)"></b>Aktivitet</span></div></div>
 <h2>Utveckling per övning</h2><div class="card">${exHtml}</div>
 <h2>Muskelgrupper, 30 dagar</h2><div class="card">${bars}</div>`;
@@ -1977,7 +1997,7 @@ function planView(){
   const up=t.sessions.filter(s=>s.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)),past=t.sessions.filter(s=>s.date<today).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
   const nx=up[0];
   const next=nx?`<section class="card nextc"><div class="lbl">${nx.date===today?'Idag':'Nästa pass'} · ${nx.type==='match'?'Match':'Träning'}</div><h2 style="margin:4px 0 2px">${esc(nx.title)}</h2><div class="mut">${sDate(nx)} · ${esc(nx.time)}–${addMin(nx.time,sTot(nx))}${nx.place?' · '+esc(nx.place):''}</div><div class="tl">${nx.blocks.map((b,i)=>{const st=addMin(nx.time,nx.blocks.slice(0,i).reduce((a,x)=>a+num(x.min),0));return `<div><b>${st}</b><span>${esc(b.n)}${b.dr.length?` <em>${b.dr.length} st</em>`:''}</span></div>`}).join('')}</div><button class="btn pri big" data-act="topen" data-id="${esc(nx.id)}">Öppna passet</button></section>`:`<div class="card empty" style="margin-top:12px"><p style="margin:0 0 4px;color:var(--ink);font-weight:600">Inga planerade pass</p><p style="margin:0">Lägg in lagets träningar, gärna som återkommande varje vecka.</p></div>`;
-  return `${next}<div class="row" style="margin-top:12px"><button class="btn" data-act="tnew" data-v="tr">+ Ny träning</button><button class="btn" data-act="tnew" data-v="match">+ Ny match</button></div>
+  return `${next}<div class="row" style="margin-top:12px"><button class="btn" data-act="tnew" data-v="tr">+ Ny träning</button><button class="btn" data-act="tnew" data-v="match">+ Ny match</button><button class="btn" data-act="remopen">🔔 Påminnelser</button></div>
 ${up.length>1?`<h2>Kommande</h2><div class="card" style="padding:4px 12px">${up.slice(1).map(sessRow).join('')}</div>`:''}
 ${past.length?`<details class="card" style="margin-top:14px"><summary><strong>Tidigare pass</strong><span class="mut sm">${past.length} st</span></summary><div style="margin-top:6px">${past.map(sessRow).join('')}</div></details>`:''}
 <h2>Så kör ni</h2><div class="card"><ul class="chkl">${['Dela in i två fasta lag, t.ex. Grön och Gul','Kör 4–5 stafetter per pass','Varje stafett tar ca 3–5 minuter','Räkna poäng och kora vinnare i slutet','Alla är med, ingen åker ut','Avsluta med match mot föräldrarna'].map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
@@ -1992,11 +2012,12 @@ ${b.dr.map((id,j)=>{const d=DR(id);return `<div class="mdr">${tImg(d)}<span><str
   const att=t.players.length?`<div class="att">${t.players.map(p=>`<button class="${pres.includes(p.id)?'on':''}" data-act="tatt" data-id="${esc(p.id)}" aria-pressed="${pres.includes(p.id)}">${esc(p.n)}</button>`).join('')}</div>`:`<p class="mut" style="margin:0">Lägg till spelare under <button class="lnk" data-act="tsub" data-v="spel">Spelare</button> för att kunna bocka av närvaro.</p>`;
   const eq=[...new Set(s.blocks.flatMap(b=>b.dr.flatMap(id=>DR(id).eq)))];
   return `<button class="btn txt" style="padding-left:0" data-act="tback">‹ Alla pass</button>
-<section class="card nextc" style="margin-top:4px"><div class="lbl">${s.type==='match'?'Match':'Träning'}</div><h2 style="margin:4px 0 2px">${esc(s.title)}</h2><div class="mut">${sDate(s)} · ${esc(s.time)}–${addMin(s.time,sTot(s))} · ${sTot(s)} min${s.place?' · '+esc(s.place):''}</div><div class="row" style="margin-top:12px"><button class="btn" data-act="tedit">Ändra</button><button class="btn" data-act="tsub" data-v="poang">Poängräkning</button></div></section>
+<section class="card nextc" style="margin-top:4px"><div class="lbl">${s.type==='match'?'Match':'Träning'}</div><h2 style="margin:4px 0 2px">${esc(s.title)}</h2><div class="mut">${sDate(s)} · ${esc(s.time)}–${addMin(s.time,sTot(s))} · ${sTot(s)} min${s.place?' · '+esc(s.place):''}</div><div class="row" style="margin-top:12px"><button class="btn" data-act="tedit">Ändra</button>${s.type==='match'?'':'<button class="btn" data-act="tsub" data-v="poang">Poängräkning</button>'}<button class="btn" data-act="remone">🔔 Till kalendern</button></div></section>
 ${s.type==='match'?`<h2>Resultat</h2><div class="card res"><span>${esc(t.name)}</span><input id="tr-us" data-tr="us" inputmode="numeric" value="${esc(s.res?.us??'')}" aria-label="Våra mål"><b>–</b><input id="tr-them" data-tr="them" inputmode="numeric" value="${esc(s.res?.them??'')}" aria-label="Motståndarens mål"><span>${esc(s.opp||'Motståndare')}</span></div>`:''}
 <h2>Upplägg</h2>${blocks}<button class="btn" style="margin-top:10px" data-act="tbadd">+ Lägg till block</button>
 ${eq.length?`<h2>Utrustning</h2><div class="card"><div class="eqs">${eq.map(e=>`<span>${esc(e)}</span>`).join('')}</div></div>`:''}
-<h2>Närvaro ${t.players.length?`<span class="mut sm" style="font-family:Barlow">${pres.length} av ${t.players.length}</span>`:''}</h2><div class="card">${att}</div>
+<h2>Närvaro ${t.players.length?`<span class="mut sm" style="font-family:Barlow">${pres.length} av ${t.players.length}</span>`:''}</h2><div class="card">${att}${t.players.length?`<button class="btn txt" style="margin-top:6px" data-act="tattall">${pres.length===t.players.length?'Ingen är här':'Alla är här'}</button>`:''}</div>
+${s.type==='match'?`<h2>Laguppställning</h2>${lineupHtml(s)}`:''}
 <h2>Anteckningar</h2><textarea id="tnote" placeholder="T.ex. vad som gick bra, vad vi tränar på nästa gång" aria-label="Anteckningar">${esc(s.note||'')}</textarea>
 <button class="btn txt" style="width:100%;margin-top:14px" data-act="tdel">Radera passet</button>`;
 }
@@ -2099,8 +2120,8 @@ Object.assign(TACT,{
 document.addEventListener('change',async e=>{if(e.target.id==='tsel'){await flush();TID=e.target.value;S.teamId=TID;S.team=null;lastTS={};lastTeam='';tOpen=null;await teamPull(true);save();render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jcode'){e.preventDefault();joinTeam()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tpn'){e.preventDefault();TACT.tpadd()}});
-const TITLES={idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
-const VIEWS={idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
+const TITLES={pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
+const VIEWS={pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
 function render(){
   if(!VIEWS[tab])tab='idag';
   ro.disconnect();
@@ -2108,10 +2129,194 @@ function render(){
   $('#main').innerHTML=VIEWS[tab]();
   if(tab==='stat')drawStats();
   if(tab==='lag'&&tSub==='spel'&&TID)peopleBox();
+  if(tab==='pt')ptAfter();
   mountHolos();
   document.querySelectorAll('.tabs button').forEach(b=>{if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('#liveDot').hidden=!S.active;tickEl();
 }
+
+/* ---------- PT: program, kost, mått och kommentarer ---------- */
+let PT={progs:[],cmts:[]};
+const isCoach=()=>!!(PROF&&(PROF.role==='coach'||PROF.role==='admin'));
+const uid8=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const WDS=['Mån','Tis','Ons','Tor','Fre','Lör','Sön'];
+const MATT=[['waist','Midja','cm'],['hip','Höft','cm'],['chest','Bröst','cm'],['arm','Överarm','cm'],['thigh','Lår','cm'],['fat','Fett','%']];
+async function ptLoad(){
+  if(!sb||!ME)return;PT=lsGet(UK('pt'),PT);
+  try{const [p,c]=await Promise.all([sb.from('programs').select('id,kind,title,data,coach_name,updated_at').eq('client_id',ME.id).eq('active',true).order('updated_at',{ascending:false}),
+      sb.from('comments').select('id,workout_id,text,author_name,created_at,read_at').eq('client_id',ME.id).order('created_at',{ascending:false}).limit(300)]);
+    if(p.error||c.error){PT.missing=true;return}
+    PT={progs:p.data||[],cmts:c.data||[]};lsSet(UK('pt'),PT);if(tab==='idag'||tab==='hist')render();
+  }catch(e){console.warn('pt',e)}
+}
+/* kommentarer under ett pass */
+function cmtHtml(s,o){const cm=(o&&o.cm)||PT.cmts||[],l=cm.filter(c=>c.workout_id===s.id).slice().sort((a,b)=>a.created_at.localeCompare(b.created_at));
+  return (l.length?`<div class="cmts">${l.map(c=>`<div class="cmt"><b>${esc(c.author_name||'PT')}</b><span class="mut sm"> · ${fdate(c.created_at)}</span><p>${esc(c.text)}</p></div>`).join('')}</div>`:'')+
+  (o&&o.coach?`<div class="row nowrap" style="margin-top:8px"><input id="cm-${esc(s.id)}" placeholder="Skriv en kommentar" aria-label="Kommentar till passet"><button class="btn pri" data-act="ptcmt" data-w="${esc(s.id)}">Skicka</button></div>`:'')}
+/* klientens kort under Idag */
+function ptToday(){
+  if(!ME)return '';const tr=(PT.progs||[]).filter(p=>p.kind==='training'),di=(PT.progs||[]).filter(p=>p.kind==='diet');
+  const unread=(PT.cmts||[]).filter(c=>!c.read_at);let h='';
+  if(unread.length){h+=`<section class="card ptc"><div class="lbl">${unread.length===1?'Ny kommentar':'Nya kommentarer'} från din PT</div>${unread.slice(0,3).map(c=>{const w=H.find(s=>s.id===c.workout_id);return `<div class="cmt"><b>${esc(w?w.name:'Ditt pass')}</b><span class="mut sm"> · ${esc(c.author_name||'PT')}</span><p>${esc(c.text)}</p></div>`}).join('')}<button class="btn" data-act="ptread">Markera som läst</button></section>`}
+  tr.forEach(p=>{const d=p.data||{},days=d.days||[];
+    h+=`<section class="card ptc"><div class="lbl">Program från ${esc(p.coach_name||'din PT')}</div><h2 style="margin:4px 0 4px">${esc(p.title)}</h2>${d.note?`<p class="mut" style="margin:0 0 8px">${esc(d.note)}</p>`:''}
+    ${days.map((dy,i)=>`<div class="ptday"><div><strong>${esc(dy.n||'Pass '+(i+1))}</strong>${dy.wd!=null&&dy.wd!==''?` <span class="tagc">${WDS[dy.wd]}</span>`:''}<div class="mut sm">${(dy.items||[]).map(it=>esc(EX(it.ex).n)+(it.s?` ${it.s}×${esc(it.r||'')}`:'')).join(' · ')}</div></div><button class="btn${S.active?'':' pri'}" data-act="ptstart" data-p="${esc(p.id)}" data-d="${i}">Starta</button></div>`).join('')}
+    ${days.some(dy=>dy.wd!=null&&dy.wd!=='')?`<button class="btn txt" data-act="ptplan" data-p="${esc(p.id)}">Lägg in i mitt veckoschema</button>`:''}</section>`});
+  di.forEach(p=>{h+=`<button class="card tcard" data-act="ptdiet" data-p="${esc(p.id)}"><span class="lbl">Kostplan från ${esc(p.coach_name||'din PT')}</span><strong>${esc(p.title)}</strong><span class="mut sm">${p.data&&p.data.kcal?esc(p.data.kcal)+' kcal · ':''}${(p.data&&p.data.meals||[]).length} måltider · tryck för att öppna</span></button>`});
+  if(isCoach())h+=`<button class="card tcard" data-act="ptopen"><span class="lbl">För dig som PT</span><strong>Mina klienter</strong><span class="mut sm">Program, kostplaner, pass och mått</span></button>`;
+  return h;
+}
+function startProgram(p,i){
+  if(S.active){toast('Du har redan ett pågående pass');return}
+  const dy=((p.data||{}).days||[])[i];if(!dy)return;
+  S.active={id:'s'+uid8(),day:-1,name:dy.n||p.title,start:Date.now(),items:(dy.items||[]).filter(it=>it.ex).map(it=>{const base=newItem(it.ex),n=Math.max(1,Math.round(num(it.s))||base.sets.length),reps=String(it.r||'').match(/\d+/g),t=EX(it.ex).t;
+    const sets=Array.from({length:n},(_,k)=>{const b=base.sets[Math.min(k,base.sets.length-1)]||{};const s=Object.assign({},b,{done:false});
+      if(t==='w'){if(num(it.kg))s.a=String(num(it.kg));if(reps)s.b=reps[reps.length-1]}else if(t==='bw'&&reps)s.a=reps[reps.length-1];else if((t==='t'||t==='c')&&reps)s.a=reps[0];return s});
+    return Object.assign(base,{sets,note:it.note||base.note})})};
+  tab='idag';save();render();$('#scroll').scrollTop=0;
+}
+function dietHtml(p){const d=p.data||{};return `<div class="stack">${d.kcal||d.prot?`<div class="kpis">${d.kcal?`<div><div class="big-n">${esc(d.kcal)}</div><span>kcal per dag</span></div>`:''}${d.prot?`<div><div class="big-n">${esc(d.prot)}</div><span>g protein per dag</span></div>`:''}${d.water?`<div><div class="big-n">${esc(d.water)}</div><span>liter vatten</span></div>`:''}</div>`:''}${d.note?`<p style="margin:0">${esc(d.note)}</p>`:''}
+  ${(d.meals||[]).filter(m=>(m.t||'').trim()).map(m=>`<div class="card meal"><div class="lbl">${esc(m.n)}</div><p style="margin:4px 0 0;white-space:pre-line">${esc(m.t)}</p></div>`).join('')}
+  ${d.tips?`<h3 style="margin:6px 0 0">Tips</h3><p style="margin:0;white-space:pre-line">${esc(d.tips)}</p>`:''}<p class="mut sm">Från ${esc(p.coach_name||'din PT')} · uppdaterad ${fdate(p.updated_at)}</p></div>`}
+/* mått (klient) */
+function mattHtml(st,ro){const ms=(st.mat||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)),l=ms[0],f=ms[ms.length-1];
+  const kp=MATT.filter(([k])=>l&&l[k]).slice(0,3).map(([k,n,u])=>{const ch=f&&f!==l&&f[k]?num(l[k])-num(f[k]):null;return `<div><div class="big-n">${f1(num(l[k]))}</div><span>${n}, ${u}${ch!=null?` (${ch>0?'+':''}${f1(ch)})`:''}</span></div>`}).join('');
+  return `${kp?`<div class="kpis">${kp}</div>`:''}${ms.length?`<table class="rec mtab" style="margin-top:8px"><thead><tr><th>Datum</th>${MATT.map(([,n])=>`<th>${n}</th>`).join('')}${ro?'':'<th></th>'}</tr></thead><tbody>${ms.slice(0,12).map(m=>`<tr><td>${dday(m.d).toLocaleDateString('sv-SE',{day:'numeric',month:'short'})}</td>${MATT.map(([k])=>`<td>${m[k]?f1(num(m[k])):'–'}</td>`).join('')}${ro?'':`<td><button class="x" data-act="matdel" data-d="${m.d}" aria-label="Ta bort">×</button></td>`}</tr>`).join('')}</tbody></table>`:`<p class="mut" style="margin:0">${ro?'Inga mått loggade än.':'Inga mått än. Mät samma tid på dagen, gärna på morgonen.'}</p>`}`}
+function mattForm(){openSheet('Logga mått',`<div class="stack"><label class="pf"><span>Datum</span><input id="mt-d" type="date" value="${isoDay(Date.now())}"></label>${MATT.map(([k,n,u])=>`<label class="pf"><span>${n} (${u})</span><input id="mt-${k}" inputmode="decimal" autocomplete="off"></label>`).join('')}<button class="btn pri big" data-act="matsave">Spara mått</button><p class="mut sm" style="margin:0">Fyll bara i det du har mätt. Vikten loggar du ovanför.</p></div>`)}
+/* ---------- PT-vy för tränare ---------- */
+let ptC=null,ptSub='prog',ptEdit=null,PTL=null,PTD={};
+function ptView(){
+  if(!isCoach())return `<div class="empty"><p>Den här delen är för PT och tränare.</p></div>`;
+  if(ptEdit)return ptEditor();
+  if(!ptC)return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><p class="mut" style="margin:4px 0 10px">Välj en klient för att skicka program och kostplaner, följa passen och se mått.</p><div id="ptlist" class="card" style="padding:4px 12px"><p class="mut">Laddar klienter…</p></div><p class="mut sm">Nya klienter bjuder du in under Konto → Bjud in.</p>`;
+  return `<button class="btn txt" style="padding-left:0" data-act="ptback">‹ Alla klienter</button><div class="tname" style="margin-top:0">${esc(ptC.n)}</div><div class="seg" role="tablist">${[['prog','Program'],['pass','Pass'],['kost','Kost'],['matt','Mått']].map(([k,l])=>`<button class="${ptSub===k?'on':''}" data-act="ptsub" data-v="${k}" aria-pressed="${ptSub===k}">${l}</button>`).join('')}</div><div id="ptbody"><p class="mut">Laddar…</p></div>`;
+}
+async function ptAfter(){
+  if(tab!=='pt'||!sb||!isCoach()||ptEdit)return;
+  if(!ptC){const el=$('#ptlist');const r=await sb.rpc('pt_clients');if(!$('#ptlist'))return;
+    if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta klienter. Har du kört databaskod del 3?</p>';return}
+    PTL=r.data;const seen=lsGet(UK('ptseen'),{});
+    el.innerHTML=PTL.length?PTL.map(c=>{const nw=c.last_workout&&(!seen[c.id]||c.last_workout>seen[c.id]);return `<button class="srow" data-act="ptclient" data-id="${esc(c.id)}" data-n="${esc(c.name||c.email)}"><span class="si"><strong>${esc(c.name||c.email)}${nw?' <span class="pr">Nytt pass</span>':''}</strong><span class="mut sm">${c.last_workout?'Senast '+fdate(c.last_workout):'Inget pass än'} · ${c.n30} pass / 30 d${c.progs?` · ${c.progs} program`:''}</span></span><span class="tagc">${ROLE[c.role]||'Klient'}</span></button>`}).join(''):'<p class="mut">Inga klienter än.</p>';return}
+  const el=$('#ptbody'),cid=ptC.id;
+  if(ptSub==='prog'||ptSub==='kost'){const kind=ptSub==='prog'?'training':'diet';const r=await sb.from('programs').select('id,kind,title,data,active,coach_name,updated_at').eq('client_id',cid).eq('kind',kind).order('updated_at',{ascending:false});if(!$('#ptbody'))return;
+    if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta. Har du kört databaskod del 3?</p>';return}PTD.progs=r.data;
+    el.innerHTML=(r.data.length?r.data.map(p=>`<section class="card"><div class="lbl">${p.active?'Aktivt':'Pausat'} · ${fdate(p.updated_at)}</div><h3 style="margin:4px 0">${esc(p.title)}</h3><div class="mut sm">${kind==='training'?`${(p.data.days||[]).length} pass · ${(p.data.days||[]).reduce((a,d)=>a+(d.items||[]).length,0)} övningar`:`${p.data.kcal?esc(p.data.kcal)+' kcal · ':''}${(p.data.meals||[]).length} måltider`}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="ptedit" data-id="${esc(p.id)}">Ändra</button><button class="btn" data-act="ptact" data-id="${esc(p.id)}">${p.active?'Pausa':'Aktivera'}</button><button class="btn txt" data-act="ptdel" data-id="${esc(p.id)}">Ta bort</button></div></section>`).join(''):`<p class="mut">Inga ${kind==='training'?'program':'kostplaner'} än.</p>`)+`<button class="btn pri big" style="margin-top:10px" data-act="ptnew" data-v="${kind}">+ ${kind==='training'?'Nytt program':'Ny kostplan'}</button>`;return}
+  if(ptSub==='pass'){const [w,c]=await Promise.all([sb.from('workouts').select('data').eq('user_id',cid).order('date',{ascending:false}).limit(30),sb.from('comments').select('id,workout_id,text,author_name,created_at').eq('client_id',cid)]);if(!$('#ptbody'))return;
+    if(w.error){el.innerHTML='<p class="mut">Kunde inte hämta passen. Har du kört databaskod del 3?</p>';return}
+    const ws=w.data.map(x=>x.data);PTD.cm=c.data||[];const seen=lsGet(UK('ptseen'),{});if(ws[0]){seen[cid]=ws[0].date;lsSet(UK('ptseen'),seen)}
+    el.innerHTML=ws.length?`<p class="mut sm" style="margin:6px 0 0">De senaste ${ws.length} passen. Öppna ett pass för att kommentera.</p>`+ws.map(s=>sessCard(s,{cm:PTD.cm,coach:true,ro:true})).join(''):'<p class="mut">Inga pass loggade än.</p>';return}
+  if(ptSub==='matt'){const r=await sb.from('user_state').select('data').eq('user_id',cid).maybeSingle();if(!$('#ptbody'))return;
+    if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta mått. Har du kört databaskod del 3?</p>';return}
+    const st=(r.data&&r.data.data)||{},bw=(st.bw||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)),lb=bw[bw.length-1];
+    el.innerHTML=`<h2>Vikt</h2><div class="card"><div class="kpis"><div><div class="big-n">${lb?f1(lb.kg):'–'}</div><span>kg${lb?', '+fdate(dday(lb.d)):''}</span></div><div><div class="big-n">${bw.length>1?((lb.kg-bw[0].kg>0?'+':'')+f1(lb.kg-bw[0].kg)):'–'}</div><span>kg sedan start</span></div><div><div class="big-n">${st.bwGoal?f1(num(st.bwGoal)):'–'}</div><span>kg mål</span></div></div><div class="fig"><svg id="ptbw" role="img" aria-label="Klientens vikt över tid"></svg></div></div><h2>Mått</h2><div class="card">${mattHtml(st,true)}</div>`;
+    lineChart($('#ptbw'),bw.map(x=>({x:dday(x.d).getTime(),y:x.kg})),{goal:num(st.bwGoal)||0,u:'kg',col:'var(--blue)',empty:bw.length?'Behöver minst två vägningar för en kurva':'Klienten har inte vägt sig än'})}
+}
+/* programredigerare */
+const blankProg=kind=>kind==='training'?{kind,title:'Nytt program',data:{note:'',days:[{n:'Pass A',wd:'',items:[]}]},active:true}:{kind,title:'Kostplan',data:{kcal:'',prot:'',water:'',note:'',meals:[{n:'Frukost',t:''},{n:'Lunch',t:''},{n:'Middag',t:''},{n:'Mellanmål',t:''}],tips:''},active:true};
+function ptEditor(){const P=ptEdit,d=P.data;
+  if(P.kind==='diet')return `<button class="btn txt" style="padding-left:0" data-act="ptcancel">‹ Avbryt</button><h2 style="margin-top:2px">Kostplan till ${esc(ptC.n)}</h2><div class="stack"><label class="pf"><span>Rubrik</span><input data-pe="title" value="${esc(P.title)}"></label><div class="row nowrap"><label class="pf" style="flex:1"><span>kcal/dag</span><input data-pe="kcal" inputmode="numeric" value="${esc(d.kcal)}"></label><label class="pf" style="flex:1"><span>Protein g</span><input data-pe="prot" inputmode="numeric" value="${esc(d.prot)}"></label><label class="pf" style="flex:1"><span>Vatten l</span><input data-pe="water" inputmode="decimal" value="${esc(d.water)}"></label></div><label class="pf"><span>Kort beskrivning</span><textarea data-pe="note" placeholder="T.ex. mål, upplägg och vad som är viktigast">${esc(d.note)}</textarea></label></div>
+  <h2>Måltider</h2>${d.meals.map((m,i)=>`<section class="card stack"><div class="row nowrap"><input data-pm="${i}:n" value="${esc(m.n)}" aria-label="Måltidens namn"><button class="x" data-act="ptmdel" data-i="${i}" aria-label="Ta bort måltiden">×</button></div><textarea data-pm="${i}:t" placeholder="T.ex. Havregrynsgröt med bär och kvarg, kaffe" aria-label="Vad måltiden innehåller">${esc(m.t)}</textarea></section>`).join('')}<button class="btn" style="margin-top:8px" data-act="ptmadd">+ Måltid</button>
+  <h2>Tips och regler</h2><textarea data-pe="tips" placeholder="En rad per tips">${esc(d.tips)}</textarea><button class="btn pri big" style="margin-top:14px" data-act="ptsave">Spara och skicka till ${esc(ptC.n)}</button>`;
+  return `<button class="btn txt" style="padding-left:0" data-act="ptcancel">‹ Avbryt</button><h2 style="margin-top:2px">Program till ${esc(ptC.n)}</h2><div class="stack"><label class="pf"><span>Rubrik</span><input data-pe="title" value="${esc(P.title)}"></label><label class="pf"><span>Meddelande till klienten</span><textarea data-pe="note" placeholder="T.ex. fokus, hur ofta och hur tungt">${esc(d.note)}</textarea></label><button class="btn" data-act="ptfromplan">Hämta från mitt eget schema</button></div>
+  ${d.days.map((dy,i)=>`<section class="card blk"><div class="ptdh"><input data-pd="${i}:n" value="${esc(dy.n)}" aria-label="Passets namn"><select data-pd="${i}:wd" aria-label="Veckodag"><option value="">Valfri dag</option>${WDS.map((w,k)=>`<option value="${k}"${String(dy.wd)===String(k)?' selected':''}>${w}</option>`).join('')}</select><button class="x" data-act="ptddel" data-i="${i}" aria-label="Ta bort passet">×</button></div>
+    ${dy.items.length?`<div class="pthd"><span>Övning</span><span>Set</span><span>Reps</span><span>kg</span><span></span></div>`:''}${dy.items.map((it,j)=>`<div class="ptrow"><span>${esc(EX(it.ex).n)}</span><input data-pi="${i}:${j}:s" inputmode="numeric" value="${esc(it.s)}" aria-label="Antal set"><input data-pi="${i}:${j}:r" value="${esc(it.r)}" aria-label="Reps eller tid"><input data-pi="${i}:${j}:kg" inputmode="decimal" value="${esc(it.kg)}" aria-label="Vikt"><button class="x" data-act="ptidel" data-i="${i}" data-j="${j}" aria-label="Ta bort övningen">×</button></div>`).join('')}
+    <button class="btn" style="margin-top:8px" data-act="ptiadd" data-i="${i}">+ Övning</button></section>`).join('')}
+  <button class="btn" style="margin-top:10px" data-act="ptdadd">+ Lägg till pass</button><p class="mut sm">Reps kan vara ett intervall, t.ex. 8–10. Lämna kg tomt så föreslår appen vikt utifrån klientens tidigare pass. Väljer du veckodag kan klienten lägga in programmet i sitt schema.</p><button class="btn pri big" style="margin-top:6px" data-act="ptsave">Spara och skicka till ${esc(ptC.n)}</button>`;
+}
+document.addEventListener('input',e=>{const t=e.target;if(!ptEdit)return;const d=ptEdit.data;
+  if(t.dataset.pe){if(t.dataset.pe==='title')ptEdit.title=t.value;else d[t.dataset.pe]=t.value}
+  else if(t.dataset.pd){const [i,k]=t.dataset.pd.split(':');d.days[+i][k]=t.value}
+  else if(t.dataset.pi){const [i,j,k]=t.dataset.pi.split(':');d.days[+i].items[+j][k]=t.value}
+  else if(t.dataset.pm){const [i,k]=t.dataset.pm.split(':');d.meals[+i][k]=t.value}});
+document.addEventListener('change',e=>{const t=e.target;if(ptEdit&&t.dataset.pd){const [i,k]=t.dataset.pd.split(':');ptEdit.data.days[+i][k]=t.value}});
+/* ---------- laguttagning ---------- */
+const LUF={
+ '3 mot 3 · 1-2':[['B',50,112],['A',28,62],['A',72,62]],
+ '3 mot 3 · 2-1':[['B',30,108],['B',70,108],['A',50,58]],
+ '5 mot 5 · 2-2':[['MV',50,133],['B',30,106],['B',70,106],['A',30,58],['A',70,58]],
+ '5 mot 5 · 1-2-1':[['MV',50,133],['B',50,112],['M',24,82],['M',76,82],['A',50,48]],
+ '7 mot 7 · 2-3-1':[['MV',50,133],['B',32,112],['B',68,112],['M',18,78],['M',50,82],['M',82,78],['A',50,42]],
+ '7 mot 7 · 3-2-1':[['MV',50,133],['B',22,112],['B',50,116],['B',78,112],['M',34,76],['M',66,76],['A',50,42]],
+ '9 mot 9 · 3-3-2':[['MV',50,133],['B',22,114],['B',50,118],['B',78,114],['M',20,80],['M',50,84],['M',80,80],['A',36,44],['A',64,44]],
+ '11 mot 11 · 4-3-3':[['MV',50,133],['B',14,110],['B',38,116],['B',62,116],['B',86,110],['M',28,82],['M',50,86],['M',72,82],['A',18,44],['A',50,38],['A',82,44]],
+ '11 mot 11 · 4-4-2':[['MV',50,133],['B',14,110],['B',38,116],['B',62,116],['B',86,110],['M',14,76],['M',38,82],['M',62,82],['M',86,76],['A',36,42],['A',64,42]]};
+function lineupHtml(s){const t=T(),lu=s.lu||{},f=lu.f&&LUF[lu.f]?lu.f:'5 mot 5 · 1-2-1',pos=LUF[f],pm=lu.p||{};
+  const P=id=>t.players.find(p=>p.id===id),placed=new Set(Object.values(pm)),pres=(s.att&&s.att.length?s.att:t.players.map(p=>p.id)).filter(id=>P(id)&&!placed.has(id));
+  const svg=`<svg class="lusvg" viewBox="0 0 100 150" role="img" aria-label="Laguppställning ${esc(f)}"><rect x="2" y="2" width="96" height="146" rx="3" fill="#0b2a12" stroke="#b6f700" stroke-opacity=".6" stroke-width=".6"/><line x1="2" y1="75" x2="98" y2="75" stroke="#b6f700" stroke-opacity=".45" stroke-width=".5"/><circle cx="50" cy="75" r="11" fill="none" stroke="#b6f700" stroke-opacity=".45" stroke-width=".5"/><rect x="30" y="128" width="40" height="20" fill="none" stroke="#b6f700" stroke-opacity=".45" stroke-width=".5"/><rect x="30" y="2" width="40" height="20" fill="none" stroke="#b6f700" stroke-opacity=".45" stroke-width=".5"/>
+    ${pos.map(([r,x,y],i)=>{const pl=P(pm[i]);return `<g class="lup" data-act="lupos" data-i="${i}" role="button" tabindex="0" aria-label="${r}${pl?': '+esc(pl.n):', ledig'}"><circle cx="${x}" cy="${y}" r="7" fill="${pl?'#b6f700':'rgba(255,255,255,.08)'}" stroke="#b6f700" stroke-width=".8"/><text x="${x}" y="${y+2}" text-anchor="middle" font-size="5" font-weight="800" fill="${pl?'#0a0a0a':'#eaffb0'}">${r}</text><text x="${x}" y="${y+12.5}" text-anchor="middle" font-size="5.2" font-weight="700" fill="#fff">${pl?esc(pl.n.slice(0,9)):''}</text></g>`}).join('')}</svg>`;
+  return `<div class="card"><div class="row nowrap"><select id="luf" aria-label="Spelform">${Object.keys(LUF).map(k=>`<option${k===f?' selected':''}>${k}</option>`).join('')}</select><button class="btn" data-act="luauto">Fyll i</button><button class="btn txt" data-act="luclear">Töm</button></div>${t.players.length?svg+`<div class="lbl" style="margin-top:8px">Avbytare</div><div class="att">${pres.map(id=>`<span class="lub">${esc(P(id).n)}</span>`).join('')||'<span class="mut sm">Inga</span>'}</div><p class="mut sm" style="margin:6px 0 0">Tryck på en position för att välja spelare. Bocka av närvaron först, så används de som är där.</p>`:'<p class="mut" style="margin:8px 0 0">Lägg till spelare under Spelare först.</p>'}</div>`}
+/* ---------- påminnelser via kalendern ---------- */
+const icsEsc=x=>String(x||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1');
+const icsDT=(d,hm)=>d.replace(/-/g,'')+'T'+String(hm||'17:30').replace(':','')+'00';
+function icsDownload(name,events){
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//JoachimKantola PT//SV','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  L.push('BEGIN:VTIMEZONE','TZID:Europe/Stockholm','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE');
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  events.forEach(ev=>{L.push('BEGIN:VEVENT','UID:'+ev.uid+'@jkpt','DTSTAMP:'+stamp,'DTSTART;TZID=Europe/Stockholm:'+ev.start,'DTEND;TZID=Europe/Stockholm:'+ev.end,'SUMMARY:'+icsEsc(ev.title));
+    if(ev.place)L.push('LOCATION:'+icsEsc(ev.place));if(ev.desc)L.push('DESCRIPTION:'+icsEsc(ev.desc));if(ev.rrule)L.push('RRULE:'+ev.rrule);
+    L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(ev.alarmText||ev.title),'TRIGGER:-PT'+(ev.before||0)+'M','END:VALARM','END:VEVENT')});
+  L.push('END:VCALENDAR');
+  const a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(L.join('\r\n'));a.download=name+'.ics';document.body.appendChild(a);a.click();a.remove();
+  toast('Öppna filen och välj Lägg till i kalendern');
+}
+const teamEv=s=>({uid:'t-'+s.id,start:icsDT(s.date,s.time),end:icsDT(s.date,addMin(s.time,sTot(s)||60)),title:(s.type==='match'?'Match':'Träning')+' '+T().name+(s.opp?' mot '+s.opp:''),place:s.place,desc:s.blocks.map(b=>b.n).join(', '),before:num(S.remBefore??60),alarmText:(s.type==='match'?'Match':'Träning')+' '+s.time+(s.place?' · '+s.place:'')});
+function remSheet(){const tm=S.remTime||'17:00',bf=S.remBefore??60;
+  openSheet('Påminnelser',`<div class="stack"><p style="margin:0">Påminnelserna läggs i iPhones kalender, så du får en notis även när appen är stängd.</p><label class="pf"><span>Tid för dina pass</span><input id="rem-t" type="time" value="${esc(tm)}"></label><label class="pf"><span>Påminn</span><select id="rem-b">${[[0,'När passet börjar'],[15,'15 min innan'],[30,'30 min innan'],[60,'1 timme innan'],[120,'2 timmar innan']].map(([v,l])=>`<option value="${v}"${+bf===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  <button class="btn pri big" data-act="remplan">Lägg in mitt veckoschema</button><p class="mut sm" style="margin:0">Ett återkommande kalenderpass per träningsdag i schemat, t.ex. "Dags för passet idag: Överkropp".</p>${TID&&S.team&&S.team.sessions.length?`<button class="btn big" data-act="remteam">Lägg in lagets kommande träningar och matcher</button>`:''}<p class="mut sm" style="margin:0">Ändrar du schemat senare: ta bort de gamla passen i kalendern och lägg in på nytt.</p></div>`)}
+/* ---------- åtgärder ---------- */
+const PACT={
+  ptopen:()=>{tab='pt';ptC=null;ptEdit=null;render();$('#scroll').scrollTop=0},
+  ptopen2:()=>{closeSheet();PACT.ptopen()},
+  ptback:()=>{ptC=null;render()},
+  ptclient:b=>{ptC={id:b.dataset.id,n:b.dataset.n};ptSub='prog';render();$('#scroll').scrollTop=0},
+  ptsub:b=>{ptSub=b.dataset.v;render()},
+  ptnew:b=>{ptEdit=blankProg(b.dataset.v);render();$('#scroll').scrollTop=0},
+  ptedit:b=>{const p=(PTD.progs||[]).find(x=>x.id===b.dataset.id);if(!p)return;ptEdit=JSON.parse(JSON.stringify(p));render();$('#scroll').scrollTop=0},
+  ptcancel:()=>{ptEdit=null;render()},
+  ptdadd:()=>{ptEdit.data.days.push({n:'Pass '+String.fromCharCode(65+ptEdit.data.days.length),wd:'',items:[]});render()},
+  ptddel:b=>{ptEdit.data.days.splice(+b.dataset.i,1);render()},
+  ptiadd:b=>{const i=+b.dataset.i;picker(id=>{const t=EX(id).t;ptEdit.data.days[i].items.push({ex:id,s:t==='c'||t==='sp'?1:3,r:t==='w'?'8–10':t==='bw'?'10':t==='t'?'30':'20',kg:''});render()})},
+  ptidel:b=>{ptEdit.data.days[+b.dataset.i].items.splice(+b.dataset.j,1);render()},
+  ptmadd:()=>{ptEdit.data.meals.push({n:'Måltid',t:''});render()},
+  ptmdel:b=>{ptEdit.data.meals.splice(+b.dataset.i,1);render()},
+  ptfromplan:()=>{const days=S.plan.map((p,i)=>({p,i})).filter(x=>x.p.length);if(!days.length){toast('Ditt schema är tomt');return}
+    ptEdit.data.days=days.map(({p,i})=>({n:S.names[i]||DAYS[i],wd:String(i),items:p.map(id=>{const t=EX(id).t,P2=S.prog&&S.prog[id];return {ex:id,s:3,r:P2&&P2.lo?P2.lo+'–'+P2.hi:t==='w'?'8–10':t==='bw'?'10':t==='t'?'30':'20',kg:''}})}));render()},
+  ptsave:async()=>{const P=ptEdit;if(!P.title.trim()){toast('Skriv en rubrik');return}
+    if(P.kind==='training')P.data.days.forEach(d=>d.items=d.items.filter(it=>it.ex));
+    const row={client_id:ptC.id,kind:P.kind,title:P.title.trim(),data:P.data,active:P.active!==false,coach_name:dispName(),updated_at:new Date().toISOString()};
+    const r=P.id?await sb.from('programs').update(row).eq('id',P.id):await sb.from('programs').insert(row);
+    if(r.error){toast('Kunde inte spara. Har du kört databaskod del 3?');console.warn(r.error);return}
+    toast(P.kind==='training'?'Programmet är skickat':'Kostplanen är skickad');ptEdit=null;ptSub=P.kind==='training'?'prog':'kost';render()},
+  ptact:async b=>{const p=(PTD.progs||[]).find(x=>x.id===b.dataset.id);if(!p)return;const r=await sb.from('programs').update({active:!p.active,updated_at:new Date().toISOString()}).eq('id',p.id);if(r.error){toast('Kunde inte ändra');return}toast(p.active?'Pausat, klienten ser det inte längre':'Aktiverat');ptAfter()},
+  ptdel:b=>ask('Ta bort','Klienten ser det inte längre. Det går inte att ångra.','Ta bort',async()=>{const r=await sb.from('programs').delete().eq('id',b.dataset.id);if(r.error){toast('Kunde inte ta bort');return}ptAfter()}),
+  ptcmt:async b=>{const w=b.dataset.w,inp=document.getElementById('cm-'+w),txt=(inp&&inp.value||'').trim();if(!txt)return;
+    const r=await sb.from('comments').insert({client_id:ptC.id,workout_id:w,text:txt,author_name:dispName()});if(r.error){toast('Kunde inte skicka. Har du kört databaskod del 3?');return}
+    toast('Kommentaren är skickad');const open=[...document.querySelectorAll('#ptbody details[open]')].map(d=>d.dataset.w);await ptAfter();open.forEach(id=>{const d=document.querySelector(`#ptbody details[data-w="${id}"]`);if(d)d.open=true})},
+  ptstart:b=>{const p=(PT.progs||[]).find(x=>x.id===b.dataset.p);if(p)startProgram(p,+b.dataset.d)},
+  ptplan:b=>{const p=(PT.progs||[]).find(x=>x.id===b.dataset.p);if(!p)return;ask('Lägg in i schemat','Passen läggs på de veckodagar din PT har valt och ersätter det som ligger där i dag.','Lägg in',()=>{(p.data.days||[]).forEach(d=>{if(d.wd===''||d.wd==null)return;const w=+d.wd;S.plan[w]=(d.items||[]).map(it=>it.ex).filter(Boolean);S.names[w]=d.n||'Pass';LK(w).length=0});save();toast('Schemat är uppdaterat');render()})},
+  ptdiet:b=>{const p=(PT.progs||[]).find(x=>x.id===b.dataset.p);if(p)openSheet(p.title,dietHtml(p))},
+  ptread:async()=>{const ids=(PT.cmts||[]).filter(c=>!c.read_at).map(c=>c.id);const now=new Date().toISOString();PT.cmts.forEach(c=>{if(!c.read_at)c.read_at=now});lsSet(UK('pt'),PT);render();if(sb&&ids.length)await sb.from('comments').update({read_at:now}).in('id',ids)},
+  matadd:()=>mattForm(),
+  matsave:()=>{const d=$('#mt-d').value||isoDay(Date.now()),m={d};let any=false;MATT.forEach(([k])=>{const v=num($('#mt-'+k).value);if(v>0){m[k]=v;any=true}});if(!any){toast('Fyll i minst ett mått');return}
+    S.mat=(S.mat||[]).filter(x=>x.d!==d);S.mat.push(m);save();closeSheet();toast('Måtten är sparade');render()},
+  matdel:b=>{S.mat=(S.mat||[]).filter(x=>x.d!==b.dataset.d);save();render()},
+  lupos:b=>{const s=curS();if(!s)return;const t=T(),i=+b.dataset.i;const lu=s.lu=s.lu||{f:$('#luf').value,p:{}};lu.p=lu.p||{};lu.f=lu.f||$('#luf').value;
+    const list=(s.att&&s.att.length?t.players.filter(p=>s.att.includes(p.id)):t.players);
+    openSheet(LUF[lu.f][i][0]==='MV'?'Målvakt':'Välj spelare',`<div class="stack">${list.map(p=>{const at=Object.entries(lu.p).find(([k,v])=>v===p.id);return `<button class="pick" data-act="lupick" data-i="${i}" data-id="${esc(p.id)}"><span>${esc(p.n)}</span><span class="mut sm">${at?LUF[lu.f][+at[0]][0]:''}</span></button>`}).join('')}${lu.p[i]?`<button class="btn txt" data-act="lupick" data-i="${i}" data-id="">Gör positionen ledig</button>`:''}</div>`)},
+  lupick:b=>{const s=curS();if(!s)return;const lu=s.lu,i=b.dataset.i,id=b.dataset.id;Object.keys(lu.p).forEach(k=>{if(lu.p[k]===id)delete lu.p[k]});if(id)lu.p[i]=id;else delete lu.p[i];closeSheet();save();render()},
+  luauto:()=>{const s=curS();if(!s)return;const t=T(),f=$('#luf').value,ids=(s.att&&s.att.length?s.att:t.players.map(p=>p.id)).filter(id=>t.players.some(p=>p.id===id));
+    const sh=ids.slice().sort(()=>Math.random()-0.5);s.lu={f,p:{}};LUF[f].forEach((_,i)=>{if(sh[i])s.lu.p[i]=sh[i]});save();render()},
+  luclear:()=>{const s=curS();if(!s)return;s.lu={f:$('#luf').value,p:{}};save();render()},
+  tattall:()=>{const s=curS();if(!s)return;const t=T();s.att=s.att&&s.att.length===t.players.length?[]:t.players.map(p=>p.id);save();render()},
+  remopen:()=>remSheet(),
+  remplan:()=>{const tm=$('#rem-t').value||'17:00',bf=+$('#rem-b').value;S.remTime=tm;S.remBefore=bf;save();
+    const ev=[],now=new Date();S.plan.forEach((p,i)=>{if(!p.length)return;const d=new Date(now);d.setDate(now.getDate()+((i-wd(now)+7)%7));const k=isoDay(d.getTime()),nm=S.names[i]||'Pass';
+      ev.push({uid:'plan-'+i+'-'+(ME?ME.id.slice(0,8):'x'),start:icsDT(k,tm),end:icsDT(k,addMin(tm,60)),title:'Träning: '+nm,desc:p.map(id=>EX(id).n).join(', '),rrule:'FREQ=WEEKLY;BYDAY='+['MO','TU','WE','TH','FR','SA','SU'][i],before:bf,alarmText:'Dags för passet idag: '+nm})});
+    if(!ev.length){toast('Schemat är tomt');return}icsDownload('Mitt traningsschema',ev);closeSheet()},
+  remteam:()=>{const bf=+$('#rem-b').value;S.remBefore=bf;save();const today=isoDay(Date.now()),up=T().sessions.filter(s=>s.date>=today);if(!up.length){toast('Inga kommande pass');return}icsDownload(T().name+' kommande',up.map(teamEv));closeSheet()},
+  remone:()=>{const s=curS();if(s)icsDownload((s.type==='match'?'Match ':'Traning ')+s.date,[teamEv(s)])}
+};
+document.addEventListener('change',e=>{if(e.target.id==='luf'){const s=curS();if(!s)return;s.lu={f:e.target.value,p:{}};save();render()}});
 
 /* ---------- sheet, toast ---------- */
 let sheetCb=null;
@@ -2206,6 +2411,7 @@ const ACT={
   ok:()=>{const cb=sheetCb;closeSheet();cb&&cb()},
   pick:b=>{const cb=sheetCb;closeSheet();cb&&cb(b.dataset.ex)}
 };
+Object.assign(ACT,PACT);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f)f(b,+b.dataset.i,+b.dataset.j)});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('input',e=>{const t=e.target;
