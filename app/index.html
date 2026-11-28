@@ -316,6 +316,15 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 .chks{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chkp{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-weight:600}.chkp input{width:18px;height:18px;min-height:0;accent-color:var(--acc)}
 .ci{border-left:6px solid var(--line)}.ci.ok{border-left-color:var(--acc)}.ci.warn{border-left-color:var(--org)}.ci.up{border-left-color:var(--teal)}
 .cih{display:flex;align-items:center;gap:10px}.cic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--line);flex:none}.ci.ok .cic{background:var(--acc);color:#0a0a0a}.ci.warn .cic{background:var(--org);color:#0a0a0a}.ci.up .cic{background:var(--teal);color:#0a0a0a}
+.chat{display:flex;flex-direction:column;height:calc(100dvh - 250px);min-height:340px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
+.chlist{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.bub{max-width:80%;padding:8px 12px;border-radius:16px;font-size:16px}.bub p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.bub span{font-size:11px;opacity:.7}.bub b{font-size:12px;color:var(--acc)}
+.bub.me{align-self:flex-end;background:var(--acc);color:#0a0a0a;border-bottom-right-radius:4px}.bub.them{align-self:flex-start;background:#2a2c2f;border-bottom-left-radius:4px}
+.chday{align-self:center;font-size:12px;color:var(--mut);margin:6px 0}
+.chin{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:flex-end}.chin textarea{flex:1;min-height:44px;max-height:140px;resize:none;border-radius:22px;padding:11px 16px;font-size:16px}.chin .btn{flex:none;border-radius:22px}
+.chn{display:inline-block;background:var(--org);color:#0a0a0a;border-radius:10px;padding:0 7px;font-size:12px;font-weight:800;margin-left:4px}
+.chc{border-left:6px solid var(--teal)}
+#ptlist .srow{display:flex;align-items:center;gap:10px;width:100%}#ptlist .srow .si{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left}#ptlist .srow .tagc{flex:none;width:auto}
 .kbig{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.kbig b{font:800 44px/1 "Barlow Condensed",Barlow,sans-serif}.kbig span{color:var(--mut)}
 .kbar{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center;margin-top:8px;font-size:14px}
 .kbar .tr{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.kbar .tr div{height:100%;background:var(--acc);border-radius:6px}.kbar .v{font-weight:700;white-space:nowrap}
@@ -700,7 +709,7 @@ async function afterLogin(user){
     lsSave();render();
     if(TID)await teamPull(true);
     await flush();
-    ptLoad();
+    ptLoad();chatUnread();if(!window.__chu)window.__chu=setInterval(()=>{if(!document.hidden)chatUnread()},60000);
     if(syncK==='wait')setSync('ok');
   }catch(e){console.warn(e);setSync(navigator.onLine===false?'off':'err')}
 }
@@ -1619,10 +1628,10 @@ function idagView(){
   const plan=S.plan[d]||[];
   let today;
   if(plan.length){
-    today=`<section class="card today"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 0">${esc(S.names[d]||'Dagens pass')}</h2><ul class="exl">${plan.map(id=>{const e=EX(id),l=lastFor(id),sg=suggest(id);return `<li><span>${esc(e.n)}</span><span>${sg?esc(summ(e.t,sg.sets))+' '+ARW[sg.dir]:l?esc(summ(e.t,l.sets)):'Ny'}</span></li>`}).join('')}</ul><button class="btn pri big" data-act="start" data-d="${d}">Starta pass</button></section><button class="btn big" style="margin-top:10px" data-act="logact">Logga fotboll, padel, brottning …</button>${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
+    today=`<section class="card today"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 0">${esc(S.names[d]||'Dagens pass')}</h2><ul class="exl">${plan.map(id=>{const e=EX(id),l=lastFor(id),sg=suggest(id);return `<li><span>${esc(e.n)}</span><span>${sg?esc(summ(e.t,sg.sets))+' '+ARW[sg.dir]:l?esc(summ(e.t,l.sets)):'Ny'}</span></li>`}).join('')}</ul><button class="btn pri big" data-act="start" data-d="${d}">Starta pass</button></section><button class="btn big" style="margin-top:10px" data-act="logact">Logga fotboll, padel, brottning …</button>${chatCard()}${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
   }else{
     const others=S.plan.map((p,i)=>p.length?`<button class="btn" data-act="start" data-d="${i}">${esc(S.names[i]||DAYS[i])}</button>`:'').join('');
-    today=`<section class="card today" style="border-left-color:var(--steel)"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 6px">Vilodag</h2><p class="mut" style="margin:0 0 12px">Vill du träna ändå? Välj ett pass ur schemat eller börja ett tomt.</p><div class="row">${others}<button class="btn" data-act="start" data-d="-1">Tomt pass</button></div><button class="btn pri big" style="margin-top:12px" data-act="logact">Logga en aktivitet</button></section>${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
+    today=`<section class="card today" style="border-left-color:var(--steel)"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 6px">Vilodag</h2><p class="mut" style="margin:0 0 12px">Vill du träna ändå? Välj ett pass ur schemat eller börja ett tomt.</p><div class="row">${others}<button class="btn" data-act="start" data-d="-1">Tomt pass</button></div><button class="btn pri big" style="margin-top:12px" data-act="logact">Logga en aktivitet</button></section>${chatCard()}${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
   }
   return `<div class="bellcap"><span class="big-n">${wk.length} ${wk.length===1?'pass':'pass'}</span><span class="mut sm">denna vecka, en skiva per pass</span></div>${bell(wk.slice().reverse().map(s=>KIND[kind(s)]))}<div class="week">${week}</div>${today}<div class="stats"><div><div class="big-n">${m30}</div><span>pass senaste 30 dagarna</span></div><div><div class="big-n">${v.toLocaleString('sv-SE')}</div><span>kg lyfta denna vecka</span></div><div><div class="big-n">${wk.reduce((a,s)=>a+(num(s.dur)||0),0)}</div><span>min träning denna vecka</span></div></div>`;
 }
@@ -2143,8 +2152,8 @@ Object.assign(TACT,{
 document.addEventListener('change',async e=>{if(e.target.id==='tsel'){await flush();TID=e.target.value;S.teamId=TID;S.team=null;lastTS={};lastTeam='';tOpen=null;await teamPull(true);save();render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jcode'){e.preventDefault();joinTeam()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tpn'){e.preventDefault();TACT.tpadd()}});
-const TITLES={kost:'Kost',pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
-const VIEWS={kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
+const TITLES={chat:'Chatt',kost:'Kost',pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
+const VIEWS={chat:chatView,kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
 const ALLTABS=['idag','schema','kost','stat','hist','ovn','lag'];
 function tabsFor(){const r=(PROF&&PROF.role)||'client';if(r==='admin')return ALLTABS;if(r==='leader')return ['lag'];
   const t=['idag','schema','kost','stat','hist','ovn'];if(TID)t.push('lag');return t}
@@ -2153,7 +2162,7 @@ function applyTabs(){const al=tabsFor(),nav=document.querySelector('.tabs');if(!
   nav.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;nav.hidden=n<=1;document.body.classList.toggle('notabs',n<=1)}
 function render(){
   if(!VIEWS[tab])tab='idag';
-  {const al=tabsFor();const extra=(tab==='pt'&&isCoach())||(tab==='kost'&&al.includes('kost'));if(!al.includes(tab)&&!extra)tab=al[0]}
+  {const al=tabsFor();const extra=(tab==='pt'&&isCoach())||(tab==='kost'&&al.includes('kost'))||(tab==='chat'&&!!ME&&!(PROF&&PROF.role==='leader'));if(!al.includes(tab)&&!extra)tab=al[0]}
   applyTabs();
   ro.disconnect();
   $('#ttl').textContent=tab==='idag'&&S.active?'Träning':TITLES[tab];
@@ -2161,6 +2170,7 @@ function render(){
   if(tab==='stat')drawStats();
   if(tab==='lag'&&tSub==='spel'&&TID)peopleBox();
   if(tab==='pt')ptAfter();
+  if(tab==='chat')chatStart(ME.id);else if(!(tab==='pt'&&ptSub==='chatt'))chatStop();
   deepAfter();
   mountHolos();
   document.querySelectorAll('.tabs button').forEach(b=>{if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -2221,15 +2231,16 @@ function ptView(){
   if(!isCoach())return `<div class="empty"><p>Den här delen är för PT och tränare.</p></div>`;
   if(ptEdit)return ptEditor();
   if(!ptC)return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><p class="mut" style="margin:4px 0 10px">Välj en klient för att skicka program och kostplaner, följa passen och se mått.</p><div id="ptlist" class="card" style="padding:4px 12px"><p class="mut">Laddar klienter…</p></div><p class="mut sm">Nya klienter bjuder du in under Konto → Bjud in.</p>`;
-  return `<button class="btn txt" style="padding-left:0" data-act="ptback">‹ Alla klienter</button><div class="tname" style="margin-top:0">${esc(ptC.n)}</div><div class="seg" role="tablist">${[['prof','Profil'],['prog','Program'],['pass','Pass'],['kost','Kost'],['matt','Mått']].map(([k,l])=>`<button class="${ptSub===k?'on':''}" data-act="ptsub" data-v="${k}" aria-pressed="${ptSub===k}">${l}</button>`).join('')}</div><div id="ptbody"><p class="mut">Laddar…</p></div>`;
+  return `<button class="btn txt" style="padding-left:0" data-act="ptback">‹ Alla klienter</button><div class="tname" style="margin-top:0">${esc(ptC.n)}</div><div class="seg" role="tablist">${[['prof','Profil'],['chatt','Chatt'],['prog','Program'],['pass','Pass'],['kost','Kost'],['matt','Mått']].map(([k,l])=>`<button class="${ptSub===k?'on':''}" data-act="ptsub" data-v="${k}" aria-pressed="${ptSub===k}">${l}${k==='chatt'&&CH.ptUnread[ptC.id]?` <span class="chn">${CH.ptUnread[ptC.id]}</span>`:''}</button>`).join('')}</div><div id="ptbody"><p class="mut">Laddar…</p></div>`;
 }
 async function ptAfter(){
   if(tab!=='pt'||!sb||!isCoach()||ptEdit)return;
   if(!ptC){const el=$('#ptlist');const r=await sb.rpc('pt_clients');if(!$('#ptlist'))return;
     if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta klienter. Har du kört databaskod del 3?</p>';return}
     PTL=r.data;const seen=lsGet(UK('ptseen'),{});
-    el.innerHTML=PTL.length?PTL.map(c=>{const nw=c.last_workout&&(!seen[c.id]||c.last_workout>seen[c.id]);return `<button class="srow" data-act="ptclient" data-id="${esc(c.id)}" data-n="${esc(c.name||c.email)}"><span class="si"><strong>${esc(c.name||c.email)}${nw?' <span class="pr">Nytt pass</span>':''}</strong><span class="mut sm">${c.last_workout?'Senast '+fdate(c.last_workout):'Inget pass än'} · ${c.n30} pass / 30 d${c.progs?` · ${c.progs} program`:''}</span></span><span class="tagc">${ROLE[c.role]||'Klient'}</span></button>`}).join(''):'<p class="mut">Inga klienter än.</p>';return}
+    el.innerHTML=PTL.length?PTL.map(c=>{const nw=c.last_workout&&(!seen[c.id]||c.last_workout>seen[c.id]);return `<button class="srow" data-act="ptclient" data-id="${esc(c.id)}" data-n="${esc(c.name||c.email)}"><span class="si"><strong>${esc(c.name||c.email)}${nw?' <span class="pr">Nytt pass</span>':''}${CH.ptUnread[c.id]?` <span class="chn">💬 ${CH.ptUnread[c.id]}</span>`:''}</strong><span class="mut sm">${c.last_workout?'Senast '+fdate(c.last_workout):'Inget pass än'} · ${c.n30} pass / 30 d${c.progs?` · ${c.progs} program`:''}</span></span><span class="tagc">${ROLE[c.role]||'Klient'}</span></button>`}).join(''):'<p class="mut">Inga klienter än.</p>';return}
   const el=$('#ptbody'),cid=ptC.id;
+  if(ptSub==='chatt'){el.innerHTML='<div id="chbox"><p class="mut">Laddar…</p></div>';chatStart(cid);return}
   if(ptSub==='prof'){let cp={};try{const r=await sb.from('user_state').select('data').eq('user_id',cid).maybeSingle();cp=(r.data&&r.data.data&&r.data.data.myprof)||{}}catch(e){}
     if(!$('#ptbody')||!ptC||ptC.id!==cid)return;const P=Object.assign({},cp,(S.ptprof||{})[cid]||{});
     el.innerHTML=`<div id="cibox"><p class="mut">Gör avstämning…</p></div><h2>Profil</h2>${Object.keys(cp).length?`<p class="mut sm" style="margin:-4px 0 8px">${esc(ptC.n)} har fyllt i sin egen profil. Dina ändringar här gäller före klientens svar.</p>`:''}`+profHtml(P);
@@ -2950,6 +2961,39 @@ Object.assign(PACT,{
     const r=await sb.from('programs').update({data:d,updated_at:new Date().toISOString(),coach_name:dispName()}).eq('id',tr.id);if(r.error){toast('Kunde inte uppdatera');return}toast('Vikterna är uppdaterade i programmet');ptAfter()},
   cifewer:b=>{const s=$('#pf-days');if(s){s.value=b.dataset.v;PACT.pfgo()}},
   cinew:()=>PACT.pfgo()
+});
+
+/* ---------- chatt mellan PT och klient ---------- */
+let CH={cid:null,msgs:[],t:null,unread:0,ptUnread:{}};
+const chatTime=iso=>{const d=new Date(iso),t=d.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});return isoDay(d.getTime())===isoDay(Date.now())?t:d.toLocaleDateString('sv-SE',{day:'numeric',month:'short'})+' '+t};
+function chatHtml(title){const me=ME&&ME.id;let last='';
+  const body=CH.msgs.length?CH.msgs.map(m=>{const mine=m.sender===me,day=isoDay(new Date(m.created_at).getTime()),sep=day!==last?`<div class="chday">${day===isoDay(Date.now())?'Idag':cap(dday(day).toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'short'}))}</div>`:'';last=day;
+    return `${sep}<div class="bub ${mine?'me':'them'}">${mine?'':`<b>${esc(m.sender_name||'')}</b>`}<p>${esc(m.text)}</p><span>${new Date(m.created_at).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'})}${mine&&m.read_at?' · Läst':''}</span></div>`}).join(''):`<p class="mut" style="text-align:center;margin:30px 0">Inga meddelanden än. Skriv det första!</p>`;
+  return `<div class="chat"><div class="chlist" id="chlist" role="log" aria-live="polite" aria-label="${esc(title)}">${body}</div><div class="chin"><textarea id="chtxt" rows="1" placeholder="Skriv ett meddelande" aria-label="Meddelande"></textarea><button class="btn pri" data-act="chsend" aria-label="Skicka">Skicka</button></div></div>`}
+async function chatLoad(cid,quiet){if(!sb||!ME)return;const r=await sb.from('messages').select('id,client_id,sender,sender_name,text,created_at,read_at').eq('client_id',cid).order('created_at',{ascending:true}).limit(500);
+  if(r.error){if(!quiet){const el=$('#chbox');if(el)el.innerHTML='<p class="mut">Chatten är inte igång än. Kör databaskod del 5 (05_chatt.sql) i Supabase.</p>'}return}
+  const rows=(r.data||[]).slice().sort((a,b)=>a.created_at.localeCompare(b.created_at)),changed=JSON.stringify(rows.map(m=>m.id+(m.read_at||'')))!==JSON.stringify(CH.msgs.map(m=>m.id+(m.read_at||'')));
+  CH.cid=cid;CH.msgs=rows;const el=$('#chbox');
+  if(el&&(changed||!el.querySelector('.chat'))){const keep=$('#chtxt')?$('#chtxt').value:'',foc=document.activeElement&&document.activeElement.id==='chtxt';el.innerHTML=chatHtml('Chatt');const t=$('#chtxt');if(t){t.value=keep;if(foc)t.focus()}const l=$('#chlist');if(l)l.scrollTop=l.scrollHeight}
+  const un=rows.filter(m=>m.sender!==ME.id&&!m.read_at).map(m=>m.id);if(un.length&&el){const now=new Date().toISOString();await sb.from('messages').update({read_at:now}).in('id',un);rows.forEach(m=>{if(un.includes(m.id))m.read_at=now});if(cid===ME.id)CH.unread=0;else delete CH.ptUnread[cid]}}
+function chatStart(cid){chatStop();CH.msgs=CH.cid===cid?CH.msgs:[];chatLoad(cid);CH.t=setInterval(()=>{if(!document.hidden&&$('#chbox'))chatLoad(cid,true);else if(!$('#chbox'))chatStop()},6000)}
+function chatStop(){if(CH.t)clearInterval(CH.t);CH.t=null}
+async function chatUnread(){if(!sb||!ME)return;try{
+  if(isCoach()){const r=await sb.from('messages').select('client_id,sender,read_at').is('read_at',null).limit(1000);if(r.error)return;const m={};(r.data||[]).forEach(x=>{if(x.sender!==ME.id&&x.client_id!==ME.id)m[x.client_id]=(m[x.client_id]||0)+1});CH.ptUnread=m}
+  const r2=await sb.from('messages').select('sender,read_at').eq('client_id',ME.id).is('read_at',null).limit(500);if(!r2.error)CH.unread=(r2.data||[]).filter(x=>x.sender!==ME.id).length;
+  if(tab==='idag'){const el=$('#chcard');if(el)el.outerHTML=chatCard()}}catch(e){}}
+function chatCard(){if(!ME||(PROF&&PROF.role==='leader'))return '<span id="chcard"></span>';const pu=Object.values(CH.ptUnread||{}).reduce((a,b)=>a+b,0);
+  if(isCoach())return pu?`<button class="card tcard chc" id="chcard" data-act="ptopen"><span class="lbl">Chatt</span><strong>${pu} ${pu===1?'olästa meddelande':'olästa meddelanden'} från klienter</strong><span class="mut sm">Öppna Mina klienter för att svara</span></button>`:'<span id="chcard"></span>';
+  return `<button class="card tcard chc" id="chcard" data-act="chopen"><span class="lbl">Chatt med din PT</span><strong>${CH.unread?`${CH.unread} ${CH.unread===1?'nytt meddelande':'nya meddelanden'}`:'Skriv till din PT'}</strong><span class="mut sm">Frågor om träning, kost eller annat</span></button>`}
+function chatView(){if(!ME)return '';return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><div id="chbox"><p class="mut">Laddar…</p></div>`}
+document.addEventListener('keydown',e=>{if(e.target.id==='chtxt'&&e.key==='Enter'&&!e.shiftKey&&!/iPhone|iPad|Android/i.test(navigator.userAgent)){e.preventDefault();PACT.chsend()}});
+document.addEventListener('input',e=>{if(e.target.id==='chtxt'){const t=e.target;t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight)+'px'}});
+Object.assign(PACT,{
+  chopen:()=>{tab='chat';render();$('#scroll').scrollTop=0},
+  chsend:async()=>{const t=$('#chtxt');if(!t)return;const txt=t.value.trim();if(!txt||!CH.cid)return;t.value='';t.style.height='auto';
+    const tmp={id:'tmp'+Date.now(),client_id:CH.cid,sender:ME.id,sender_name:dispName(),text:txt,created_at:new Date().toISOString(),read_at:null};CH.msgs.push(tmp);const el=$('#chbox');if(el){el.innerHTML=chatHtml('Chatt');const l=$('#chlist');if(l)l.scrollTop=l.scrollHeight;$('#chtxt').focus()}
+    const r=await sb.from('messages').insert({client_id:CH.cid,text:txt,sender_name:dispName()});if(r.error){CH.msgs=CH.msgs.filter(m=>m!==tmp);toast('Kunde inte skicka. Har du kört databaskod del 5?');const t2=$('#chtxt');if(t2)t2.value=txt;return}
+    chatLoad(CH.cid,true)}
 });
 
 /* ---------- sheet, toast ---------- */
