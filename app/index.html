@@ -319,6 +319,7 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 .krow{display:grid;grid-template-columns:minmax(0,1fr) 64px 16px 44px 34px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .krow>span:first-child{overflow:hidden;text-overflow:ellipsis}.krow input{min-height:38px;padding:4px;text-align:center}.krow .mut{text-align:right}
 .ksug{border-left:6px solid var(--teal)}
+.mpick{align-items:flex-start;gap:10px}.mpick>span:first-child{flex:1;min-width:0}.mpick>span:last-child{flex:none}.mpick strong{font-size:16px}
 .meal .bh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .mlist{list-style:none;margin:6px 0 0;padding:0}.mlist li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--line)}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
@@ -2371,7 +2372,7 @@ const FOODS=[
 ['creme','Crème fraiche 34 %',330,2.4,3,34,30,'Mejeri och ägg',1],['parmesan','Parmesan',400,35,0,29,10,'Mejeri och ägg',1],
 ['tempeh','Tempeh',190,19,9,11,150,'Vegetariskt',1],['edamame','Edamamebönor',120,11,9,5,100,'Vegetariskt',1],['svartabonor','Svarta bönor, kokta',130,9,23,0.5,150,'Vegetariskt',1],
 ['vitabonor','Vita bönor i tomatsås',85,5,13,0.5,200,'Vegetariskt',1],['falafel','Falafel',330,13,32,18,120,'Vegetariskt',1],['vegobullar','Vegobullar',200,15,10,11,150,'Vegetariskt',1],
-['quorn','Quornfärs',105,15,3,2.5,150,'Vegetariskt',1],
+['quorn','Quornfärs',105,15,3,2.5,150,'Vegetariskt',1],['artprotein','Ärtproteinpulver',380,80,3,6,30,'Vegetariskt',1],['kaffe','Kaffe, svart',2,0.1,0,0,200,'Dryck och sött',1],['tzatziki','Tzatziki',110,4,4,9,50,'Såser och övrigt',1],
 ['fullkornsris','Fullkornsris, kokt',125,2.8,26,1,200,'Bröd och spannmål',1],['matvete','Matvete, kokt',110,4.5,23,0.7,200,'Bröd och spannmål',1],['korngryn','Korngryn, kokta',120,3.3,26,0.6,200,'Bröd och spannmål',1],
 ['gnocchi','Gnocchi',150,4,32,0.5,200,'Bröd och spannmål',1],['potatismos','Potatismos',100,2,14,4,250,'Bröd och spannmål',1],['pommes','Pommes frites, ugn',150,2.5,24,5,150,'Bröd och spannmål',1],
 ['surdeg','Surdegsbröd',240,8,48,1,50,'Bröd och spannmål',1,1],['rostbrod','Rostbröd',265,8,49,3.5,25,'Bröd och spannmål',1,1],['bagel','Bagel',260,10,50,1.5,90,'Bröd och spannmål',1,1],
@@ -2469,17 +2470,34 @@ const MEALT=[
 {n:'Riskakor med jordnötssmör',s:'s',v:1,i:[['riskaka',27],['jordnotssmor',15],['kiwi',75]]},
 {n:'Edamame och mandarin',s:'s',v:1,i:[['edamame',100],['mandarin',140]]},
 {n:'Proteinyoghurt med jordgubbar',s:'s',v:1,i:[['proteinyoghurt',200],['jordgubbar',100]]},
-{n:'Ostsmörgås och mjölk',s:'s',v:1,i:[['brod',40],['ost17',20],['mjolk',250]]}];
+{n:'Ostsmörgås och mjölk',s:'s',v:1,i:[['brod',40],['ost17',20],['mjolk',250]]},{n:'Klassisk proteinshake',s:'p',v:1,i:[['protein',30],['mjolk',300]]},
+{n:'Shake med banan och jordnötssmör',s:'p',v:1,i:[['protein',30],['mjolk',300],['banan',120],['jordnotssmor',15]]},
+{n:'Bärshake',s:'p',v:1,i:[['protein',30],['frystabar',150],['havredryck',300]]},
+{n:'Gainershake med havre',s:'p',v:1,i:[['protein',40],['havre',60],['mjolk',400],['banan',120]]},
+{n:'Kaffeshake',s:'p',v:1,i:[['protein',30],['mjolk',250],['kaffe',100]]},
+{n:'Choklad- och mandelshake',s:'p',v:1,i:[['protein',30],['mjolk',300],['mandlar',15],['banan',60]]},
+{n:'Grön shake',s:'p',v:1,i:[['protein',30],['spenat',40],['banan',120],['havredryck',300],['linfron',10]]},
+{n:'Mango- och skyrshake',s:'p',v:1,i:[['skyr',200],['mango',150],['mjolk',150]]},
+{n:'Vegansk proteinshake',s:'p',v:1,i:[['artprotein',30],['sojadryck',300],['banan',120],['frystabar',100]]},
+{n:'Återhämtningsshake efter passet',s:'p',v:1,i:[['protein',30],['juice',250],['banan',120]]},
+{n:'Kalops med kokt potatis',s:'h',v:0,i:[['notkott',150],['potatis',250],['morot',100],['lok',50]]},
+{n:'Kycklingspett med couscous och tzatziki',s:'h',v:0,i:[['kyckling',150],['couscous',200],['paprika',80],['tzatziki',50]]},
+{n:'Laxsallad med ägg och potatis',s:'h',v:0,i:[['lax',120],['potatis',200],['agg',60],['sallad',60],['gurka',60]]},
+{n:'Köttbullar med potatis och lingon',s:'h',v:0,i:[['kottbullar',150],['potatis',250],['sylt',20],['gurka',50]]},
+{n:'Kycklingtacos i pitabröd',s:'h',v:0,i:[['kyckling',140],['pita',60],['sallad',40],['tomat',60],['tzatziki',40]]},
+{n:'Räksmörgås',s:'h',v:0,i:[['brod',80],['rakor',100],['agg',60],['majonnas',10],['sallad',20]]},
+{n:'Äggröra med bacon och bröd',s:'f',v:0,i:[['agg',180],['bacon',30],['rostbrod',50],['tomat',80]]},
+{n:'Fil med müsli och banan',s:'f',v:1,i:[['fil',250],['musli',50],['banan',120]]}];
 const SLOTS={4:[['Frukost','f',0.25],['Lunch','h',0.3],['Middag','h',0.3],['Mellanmål','s',0.15]],5:[['Frukost','f',0.22],['Lunch','h',0.28],['Mellanmål','s',0.11],['Middag','h',0.28],['Kvällsmål','s',0.11]],3:[['Frukost','f',0.28],['Lunch','h',0.36],['Middag','h',0.36]]};
 function scaleMeal(t,kc){const isP=f=>{const d=food(f);return d.kcal&&d.p*4/d.kcal>0.45};let bp=0,bo=0;t.i.forEach(([f,g])=>{const k=food(f).kcal*g/100;if(isP(f))bp+=k;else bo+=k});
   const s=kc/((bp+bo)||1),sp=Math.max(0.6,Math.min(1.35,s)),so=bo?Math.max(0.5,Math.min(2.3,(kc-bp*sp)/bo)):1,sp2=bo?sp:Math.max(0.6,Math.min(1.9,s));
   return t.i.map(([f,g])=>{const fd=food(f);let x=g*(isP(f)?sp2:so);x=fd.u?Math.max(fd.por,Math.round(x/fd.por)*fd.por):Math.max(5,Math.round(x/5)*5);return {f,g:x}})}
 function suggestDay(o){const K=num(o.kcal)||2000,P=num(o.p)||Math.round(K*0.075),sl=SLOTS[o.n]||SLOTS[4];let best=null;
-  for(let k=0;k<260;k++){const used=new Set(),ms=sl.map(([n,s,sh])=>{const pool=MEALT.filter(t=>t.s===s&&(!o.veg||t.v)&&!used.has(t.n)),t=pool[Math.floor(Math.random()*pool.length)];used.add(t.n);return {n,t:t.n,items:scaleMeal(t,K*sh)}});
+  for(let k=0;k<260;k++){const used=new Set(),ms=sl.map(([n,s,sh])=>{const pool=MEALT.filter(t=>(t.s===s||(s==='s'&&t.s==='p'))&&(!o.veg||t.v)&&!used.has(t.n)),t=pool[Math.floor(Math.random()*pool.length)];used.add(t.n);return {n,t:t.n,items:scaleMeal(t,K*sh)}});
     const tot=nut(ms.flatMap(m=>m.items)),sc=Math.abs(tot.kcal-K)/K+1.3*Math.max(0,P-tot.p)/P+0.3*Math.max(0,tot.p-P*1.35)/P;if(!best||sc<best.sc)best={sc,ms}}
   return best.ms}
 function suggestMeal(kc,pr,slot,veg,skip){const s=slot==='Frukost'?'f':/Lunch|Middag/.test(slot)?'h':kc>550?'h':'s';let best=null;
-  MEALT.filter(t=>t.s===s&&(!veg||t.v)&&t.n!==skip).forEach(t=>{const it=scaleMeal(t,kc),n=nut(it),sc=Math.abs(n.kcal-kc)/kc+0.8*Math.max(0,pr-n.p)/Math.max(pr,1)+Math.random()*0.35;if(!best||sc<best.sc)best={sc,t:t.n,items:it}});return best}
+  MEALT.filter(t=>(t.s===s||(s==='s'&&t.s==='p'))&&(!veg||t.v)&&t.n!==skip).forEach(t=>{const it=scaleMeal(t,kc),n=nut(it),sc=Math.abs(n.kcal-kc)/kc+0.8*Math.max(0,pr-n.p)/Math.max(pr,1)+Math.random()*0.35;if(!best||sc<best.sc)best={sc,t:t.n,items:it}});return best}
 /* livsmedelssök */
 let foodCb=null,foodQ='';
 function foodPick(cb,quick){foodCb=cb;foodQ='';openSheet('Lägg till livsmedel',`<input id="fq" type="search" placeholder="Sök, t.ex. kyckling eller havregryn" aria-label="Sök livsmedel" autocomplete="off"><div id="fl" style="margin-top:8px"></div><details class="card" style="margin-top:10px"><summary><strong>Eget livsmedel</strong></summary><div class="stack" style="margin-top:8px"><input id="mf-n" placeholder="Namn" aria-label="Namn"><p class="mut sm" style="margin:0">Per 100 gram, står på förpackningen</p><div class="row nowrap"><input id="mf-k" inputmode="decimal" placeholder="kcal" aria-label="kcal per 100 g"><input id="mf-p" inputmode="decimal" placeholder="Protein" aria-label="Protein per 100 g"><input id="mf-c" inputmode="decimal" placeholder="Kolh" aria-label="Kolhydrater per 100 g"><input id="mf-f" inputmode="decimal" placeholder="Fett" aria-label="Fett per 100 g"></div><button class="btn pri" data-act="mfsave">Spara och lägg till</button></div></details>${quick?`<details class="card" style="margin-top:10px"><summary><strong>Snabbregistrering</strong><span class="mut sm">t.ex. lunch ute</span></summary><div class="stack" style="margin-top:8px"><input id="qk-n" placeholder="Vad åt du?" aria-label="Vad åt du"><div class="row nowrap"><input id="qk-k" inputmode="numeric" placeholder="kcal" aria-label="kcal"><input id="qk-p" inputmode="numeric" placeholder="Protein g" aria-label="Protein"></div><button class="btn pri" data-act="qksave">Lägg till</button></div></details>`:''}`);fillFoods()}
@@ -2499,7 +2517,7 @@ function kostView(){
   const dlbl=kDay===today?'Idag':kDay===isoDay(Date.now()-864e5)?'Igår':cap(dday(kDay).toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'short'}));
   const slots=DSLOTS.map(sl=>{const its=L.map((it,i)=>({it,i})).filter(x=>(x.it.s||'Mellanmål')===sl),sn=nut(its.map(x=>x.it));const pm=tg&&tg.plan&&(tg.plan.data.meals||[]).find(m=>m.n===sl&&(m.items||[]).length);
     return `<section class="card kslot"><div class="bh"><strong>${sl}</strong><span class="mut sm">${r0(sn.kcal)} kcal</span></div>${its.map(({it,i})=>{const f=it.f?food(it.f):null,nn=nut([it]);return `<div class="krow"><span>${esc(f?f.n:it.n)}</span>${f?`<input data-fg="${i}" inputmode="decimal" value="${esc(it.g)}" aria-label="Gram ${esc(f.n)}"><span class="mut sm">g</span>`:'<span></span><span></span>'}<span class="mut sm">${r0(nn.kcal)}</span><button class="x" data-act="fdel" data-i="${i}" aria-label="Ta bort">×</button></div>`}).join('')}
-    <div class="row" style="margin-top:6px"><button class="btn" data-act="fadd" data-s="${sl}">+ Lägg till</button>${pm?`<button class="btn txt" data-act="fplan" data-s="${sl}">Ät enligt planen</button>`:''}</div></section>`}).join('');
+    <div class="row" style="margin-top:6px"><button class="btn" data-act="fadd" data-s="${sl}">+ Lägg till</button><button class="btn" data-act="fmeal" data-s="${sl}">Färdig rätt</button>${pm?`<button class="btn txt" data-act="fplan" data-s="${sl}">Ät enligt planen</button>`:''}</div></section>`}).join('');
   const left=tg?{kcal:tg.kcal-n.kcal,p:tg.p-n.p}:null;
   const nextSlot=DSLOTS.find(sl=>!L.some(it=>(it.s||'Mellanmål')===sl))||'Mellanmål';
   let sug='';if(tg&&left.kcal>150){if(!kSug||kSug.day!==kDay||kSug.slot!==nextSlot){const remaining=DSLOTS.filter(sl=>!L.some(it=>(it.s||'Mellanmål')===sl)).length||1;const share=nextSlot==='Mellanmål'?Math.min(left.kcal,350):left.kcal/Math.max(1,remaining-(remaining>1&&DSLOTS.includes('Mellanmål')?0.5:0));kSug=Object.assign(suggestMeal(Math.max(200,Math.min(left.kcal,share)),Math.max(10,left.p/remaining),nextSlot,S.kostVeg),{day:kDay,slot:nextSlot})}
@@ -2527,8 +2545,8 @@ function dietEditor(){const P=ptEdit,d=P.data;d.calc=d.calc||{};const all=nut((d
   <h2>Måltider ${all.kcal?`<span class="mut sm" style="font-family:Barlow">${r0(all.kcal)} kcal · ${r0(all.p)} g protein</span>`:''}</h2>${d.kcal&&all.kcal?`<div class="card">${bar('kcal',all.kcal,num(d.kcal),'')}${bar('Protein',all.p,num(d.prot),'g')}${bar('Kolhydrater',all.c,num(d.kolh),'g')}${bar('Fett',all.f,num(d.fett),'g')}</div>`:''}
   ${d.meals.map((m,i)=>{m.items=m.items||[];const mn=nut(m.items);return `<section class="card stack"><div class="row nowrap"><input data-pm="${i}:n" value="${esc(m.n)}" aria-label="Måltidens namn"><button class="x" data-act="ptmdel" data-i="${i}" aria-label="Ta bort måltiden">×</button></div>${m.dish?`<input data-pm="${i}:dish" value="${esc(m.dish)}" aria-label="Rättens namn">`:''}
     ${m.items.map((it,j)=>`<div class="krow"><span>${esc(food(it.f).n)}</span><input data-mi="${i}:${j}" inputmode="decimal" value="${esc(it.g)}" aria-label="Gram"><span class="mut sm">g</span><span class="mut sm">${r0(nut([it]).kcal)}</span><button class="x" data-act="dmidel" data-i="${i}" data-j="${j}" aria-label="Ta bort">×</button></div>`).join('')}
-    ${m.items.length?`<div class="mut sm">${nutLine(mn)}</div>`:''}<div class="row"><button class="btn" data-act="dmiadd" data-i="${i}">+ Livsmedel</button><button class="btn txt" data-act="dmsug" data-i="${i}">Byt rätt</button></div><textarea data-pm="${i}:t" placeholder="Kommentar, t.ex. alternativ eller tillagning" aria-label="Kommentar">${esc(m.t)}</textarea></section>`}).join('')}
-  <button class="btn" style="margin-top:8px" data-act="ptmadd">+ Måltid</button>
+    ${m.items.length?`<div class="mut sm">${nutLine(mn)}</div>`:''}<div class="row"><button class="btn pri" data-act="dmpick" data-i="${i}">Välj färdig rätt</button><button class="btn" data-act="dmiadd" data-i="${i}">+ Livsmedel</button><button class="btn txt" data-act="dmsug" data-i="${i}">Slumpa</button>${(m.items||[]).length?`<button class="btn txt" data-act="dmsave" data-i="${i}">Spara som egen rätt</button>`:''}</div><textarea data-pm="${i}:t" placeholder="Kommentar, t.ex. alternativ eller tillagning" aria-label="Kommentar">${esc(m.t)}</textarea></section>`}).join('')}
+  <div class="row" style="margin-top:8px"><button class="btn" data-act="ptmadd">+ Måltid</button><button class="btn" data-act="dshake">+ Proteinshake</button></div>
   <h2>Tips och regler</h2><textarea data-pe="tips" placeholder="En rad per tips">${esc(d.tips)}</textarea><button class="btn pri big" style="margin-top:14px" data-act="ptsave">Spara och skicka till ${esc(ptC.n)}</button>`}
 document.addEventListener('change',e=>{const t=e.target;
   if(ptEdit&&t.dataset.mi){const [i,j]=t.dataset.mi.split(':');ptEdit.data.meals[+i].items[+j].g=num(t.value);render();return}
@@ -2561,6 +2579,29 @@ Object.assign(PACT,{
   dmsug:b=>{const d=ptEdit.data,m=d.meals[+b.dataset.i],k=nut(m.items||[]).kcal||num(d.kcal)*0.25||500,s=suggestMeal(k,nut(m.items||[]).p||25,m.n,d.veg,m.dish);if(s){m.items=s.items;m.dish=s.t}render()},
   dmiadd:b=>{const i=+b.dataset.i;foodPick(id=>{ptEdit.data.meals[i].items=ptEdit.data.meals[i].items||[];ptEdit.data.meals[i].items.push({f:id,g:food(id).por});render()})},
   dmidel:b=>{ptEdit.data.meals[+b.dataset.i].items.splice(+b.dataset.j,1);render()}
+});
+
+
+/* bibliotek med färdiga måltider */
+const MCATS=[['f','Frukost'],['h','Lunch och middag'],['s','Mellanmål'],['p','Proteinshakes'],['m','Mina rätter']];
+const slotOf=n=>/frukost/i.test(n)?'f':/lunch|middag/i.test(n)?'h':/shake/i.test(n)?'p':/mellan|kväll/i.test(n)?'s':'';
+const SHARE={Frukost:0.25,Lunch:0.3,Middag:0.3,Mellanmål:0.15,Kvällsmål:0.11,Proteinshake:0.12};
+let mealCb=null,mpCat='f',mpQ='';
+const myMeals=()=>(S.mymeals||[]).map(m=>Object.assign({mine:1},m));
+function mealList(){const q=norm(mpQ);let l=mpCat==='m'?myMeals():MEALT.filter(t=>t.s===mpCat);if(q)l=MEALT.concat(myMeals()).filter(t=>norm(t.n+' '+t.i.map(([f])=>food(f).n).join(' ')).includes(q));return l}
+function mealPick(cb,cat){mealCb=cb;mpCat=cat||'f';mpQ='';openSheet('Färdiga rätter',`<input id="mq" type="search" placeholder="Sök rätt eller ingrediens" aria-label="Sök rätt" autocomplete="off"><div class="chips" id="mpc" style="margin-top:8px"></div><div id="ml"></div>`);fillMeals()}
+function fillMeals(){const c=$('#mpc'),el=$('#ml');if(!el)return;c.innerHTML=MCATS.map(([k,l])=>`<button class="btn${mpCat===k&&!mpQ?' on':''}" data-act="mpcat" data-v="${k}">${l}</button>`).join('');
+  const l=mealList();el.innerHTML=l.map((t,i)=>{const n=nut(t.i.map(([f,g])=>({f,g})));return `<button class="pick mpick" data-act="mppick" data-k="${t.mine?'m:'+esc(t.id):'b:'+MEALT.indexOf(t)}"><span><strong>${esc(t.n)}</strong>${t.v?' <span class="tagc">Veg</span>':''}<br><span class="mut sm">${t.i.map(([f,g])=>esc(food(f).n.replace(/ \(.*\)|, .*/,''))).join(', ')}</span></span><span class="mut sm" style="text-align:right;white-space:nowrap">${r0(n.kcal)} kcal<br>${r0(n.p)} g prot</span></button>`}).join('')||`<p class="mut">${mpCat==='m'&&!mpQ?'Inga egna rätter än. I kostplanen trycker du Spara som egen rätt på en måltid du har satt ihop.':'Inga rätter matchar.'}</p>`}
+const mealByKey=k=>k.startsWith('m:')?myMeals().find(m=>m.id===k.slice(2)):MEALT[+k.slice(2)];
+document.addEventListener('input',e=>{if(e.target.id==='mq'){mpQ=e.target.value;fillMeals()}});
+Object.assign(PACT,{
+  mpcat:b=>{mpCat=b.dataset.v;mpQ='';const q=$('#mq');if(q)q.value='';fillMeals()},
+  mppick:b=>{const t=mealByKey(b.dataset.k),cb=mealCb;closeSheet();if(t&&cb)cb(t)},
+  dmpick:b=>{const i=+b.dataset.i,d=ptEdit.data,m=d.meals[i];mealPick(t=>{const share=SHARE[m.n]||0.25,kc=num(d.kcal)*share;m.items=kc?scaleMeal(t,kc):t.i.map(([f,g])=>({f,g}));m.dish=t.n;render()},slotOf(m.n)||'h')},
+  dshake:()=>{const d=ptEdit.data;mealPick(t=>{const kc=num(d.kcal)*SHARE.Proteinshake;d.meals.push({n:t.s==='p'?'Proteinshake':'Mellanmål',dish:t.n,items:kc&&t.s!=='p'?scaleMeal(t,kc):t.i.map(([f,g])=>({f,g})),t:''});render()},'p')},
+  dmsave:b=>{const m=ptEdit.data.meals[+b.dataset.i];if(!(m.items||[]).length){toast('Lägg till livsmedel först');return}
+    const n=(m.dish||m.n||'Egen rätt').trim();S.mymeals=(S.mymeals||[]).filter(x=>x.n!==n).concat({id:uid8(),n,s:slotOf(m.n)||'h',v:0,i:m.items.map(it=>[it.f,num(it.g)])});save();toast('Sparad under Mina rätter')},
+  fmeal:b=>{const sl=b.dataset.s;mealPick(t=>{t.i.forEach(([f,g])=>dayLog(kDay).push({f,g,s:sl}));save();render()},slotOf(sl)||'s')}
 });
 
 async function ptDiary(cid){const u=await sb.from('user_state').select('data').eq('user_id',cid).maybeSingle();const el=$('#ptbody');if(!el||u.error)return;
