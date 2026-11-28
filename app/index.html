@@ -2218,7 +2218,7 @@ function ptView(){
   if(!isCoach())return `<div class="empty"><p>Den här delen är för PT och tränare.</p></div>`;
   if(ptEdit)return ptEditor();
   if(!ptC)return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><p class="mut" style="margin:4px 0 10px">Välj en klient för att skicka program och kostplaner, följa passen och se mått.</p><div id="ptlist" class="card" style="padding:4px 12px"><p class="mut">Laddar klienter…</p></div><p class="mut sm">Nya klienter bjuder du in under Konto → Bjud in.</p>`;
-  return `<button class="btn txt" style="padding-left:0" data-act="ptback">‹ Alla klienter</button><div class="tname" style="margin-top:0">${esc(ptC.n)}</div><div class="seg" role="tablist">${[['prog','Program'],['pass','Pass'],['kost','Kost'],['matt','Mått']].map(([k,l])=>`<button class="${ptSub===k?'on':''}" data-act="ptsub" data-v="${k}" aria-pressed="${ptSub===k}">${l}</button>`).join('')}</div><div id="ptbody"><p class="mut">Laddar…</p></div>`;
+  return `<button class="btn txt" style="padding-left:0" data-act="ptback">‹ Alla klienter</button><div class="tname" style="margin-top:0">${esc(ptC.n)}</div><div class="seg" role="tablist">${[['prof','Profil'],['prog','Program'],['pass','Pass'],['kost','Kost'],['matt','Mått']].map(([k,l])=>`<button class="${ptSub===k?'on':''}" data-act="ptsub" data-v="${k}" aria-pressed="${ptSub===k}">${l}</button>`).join('')}</div><div id="ptbody"><p class="mut">Laddar…</p></div>`;
 }
 async function ptAfter(){
   if(tab!=='pt'||!sb||!isCoach()||ptEdit)return;
@@ -2227,6 +2227,7 @@ async function ptAfter(){
     PTL=r.data;const seen=lsGet(UK('ptseen'),{});
     el.innerHTML=PTL.length?PTL.map(c=>{const nw=c.last_workout&&(!seen[c.id]||c.last_workout>seen[c.id]);return `<button class="srow" data-act="ptclient" data-id="${esc(c.id)}" data-n="${esc(c.name||c.email)}"><span class="si"><strong>${esc(c.name||c.email)}${nw?' <span class="pr">Nytt pass</span>':''}</strong><span class="mut sm">${c.last_workout?'Senast '+fdate(c.last_workout):'Inget pass än'} · ${c.n30} pass / 30 d${c.progs?` · ${c.progs} program`:''}</span></span><span class="tagc">${ROLE[c.role]||'Klient'}</span></button>`}).join(''):'<p class="mut">Inga klienter än.</p>';return}
   const el=$('#ptbody'),cid=ptC.id;
+  if(ptSub==='prof'){el.innerHTML=profHtml((S.ptprof||{})[cid]||{});if(PFS&&PFS.cid===cid)profOut();profAfter(cid);return}
   if(ptSub==='prog'||ptSub==='kost'){const kind=ptSub==='prog'?'training':'diet';const r=await sb.from('programs').select('id,kind,title,data,active,coach_name,updated_at').eq('client_id',cid).eq('kind',kind).order('updated_at',{ascending:false});if(!$('#ptbody'))return;
     if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta. Har du kört databaskod del 3?</p>';return}PTD.progs=r.data;
     el.innerHTML=(r.data.length?r.data.map(p=>`<section class="card"><div class="lbl">${p.active?'Aktivt':'Pausat'} · ${fdate(p.updated_at)}</div><h3 style="margin:4px 0">${esc(p.title)}</h3><div class="mut sm">${kind==='training'?`${(p.data.days||[]).length} pass · ${(p.data.days||[]).reduce((a,d)=>a+(d.items||[]).length,0)} övningar`:`${p.data.kcal?esc(p.data.kcal)+' kcal · ':''}${(p.data.meals||[]).length} måltider`}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="ptedit" data-id="${esc(p.id)}">Ändra</button><button class="btn" data-act="pdfc" data-id="${esc(p.id)}">PDF</button><button class="btn" data-act="ptact" data-id="${esc(p.id)}">${p.active?'Pausa':'Aktivera'}</button><button class="btn txt" data-act="ptdel" data-id="${esc(p.id)}">Ta bort</button></div></section>`).join(''):`<p class="mut">Inga ${kind==='training'?'program':'kostplaner'} än.</p>`)+`<button class="btn pri big" style="margin-top:10px" data-act="ptnew" data-v="${kind}">+ ${kind==='training'?'Nytt program':'Ny kostplan'}</button>`;if(kind==='diet')ptDiary(cid);return}
@@ -2297,7 +2298,7 @@ const PACT={
   ptopen:()=>{tab='pt';ptC=null;ptEdit=null;render();$('#scroll').scrollTop=0},
   ptopen2:()=>{closeSheet();PACT.ptopen()},
   ptback:()=>{ptC=null;render()},
-  ptclient:b=>{ptC={id:b.dataset.id,n:b.dataset.n};ptSub='prog';render();$('#scroll').scrollTop=0},
+  ptclient:b=>{ptC={id:b.dataset.id,n:b.dataset.n};ptSub='prof';render();$('#scroll').scrollTop=0},
   ptsub:b=>{ptSub=b.dataset.v;render()},
   ptnew:b=>{ptEdit=blankProg(b.dataset.v);render();$('#scroll').scrollTop=0;if(ptEdit.kind==='diet')clientWeight(ptC.id).then(w=>{if(ptEdit&&w){ptEdit.cw=w;render()}})},
   ptedit:b=>{const p=(PTD.progs||[]).find(x=>x.id===b.dataset.id);if(!p)return;ptEdit=JSON.parse(JSON.stringify(p));render();$('#scroll').scrollTop=0;if(ptEdit.kind==='diet')clientWeight(ptC.id).then(w=>{if(ptEdit&&w){ptEdit.cw=w;render()}})},
@@ -2763,6 +2764,89 @@ Object.assign(PACT,{
     if(!days.length){toast('Schemat är tomt');return}pdfDeliver(pdfTraining('Mitt träningsschema',days,'',dispName(),''),'Mitt träningsschema')}
 });
 pdfLogoPrep();
+
+/* ---------- klientprofil och förslag (PT) ---------- */
+const PGOALS=[['ner','Gå ner i vikt'],['muskler','Bygga muskler'],['styrka','Bli starkare'],['kondition','Bättre kondition'],['halsa','Må bättre, allmän hälsa']];
+const PLVL=[['nyb','Nybörjare'],['van','Van, tränat ett tag'],['avanc','Avancerad']];
+const PEQ=[['gym','Gym'],['hemma','Hemma med hantlar eller kettlebell'],['kropp','Bara kroppsvikt']];
+const POOL={
+ gym:{knee:['squat','legpress','goblet','hacksq','front'],hinge:['rdl','dl','hip','trapbar'],hpush:['bench','dbbench','incdb','machpress'],vpush:['ohp','dbsp','arnold','landmine'],hpull:['row','cablerow','dbrow','chestrow'],vpull:['pulldown','pullup','chin','closepd'],
+   lunge:['lunge','bulgar','stepup','revlunge'],glute:['hip','glkick','hipabd'],core:['plank','pallof','legraise','abwheel','cablecrunch','deadbug'],bi:['curl','hammer','cablecurl'],tri:['pushdown','ohtri','skull'],delt:['lat','facepull','reardelt'],calf:['calf','seatcalf'],
+   cardio:['rowerg','bike','skierg','airbike','run'],fin:['kbswing','burpee','slam','mclimb']},
+ hemma:{knee:['goblet','bwsquat','sumosq'],hinge:['kbdl','rdl','kbswing'],hpush:['pushup','dbbench','widepush'],vpush:['dbsp','pike','arnold'],hpull:['dbrow','renegade','invrow'],vpull:['dbrow','invrow','superman'],
+   lunge:['bwlunge','revlunge','stepup','bulgar'],glute:['bridge','glkick','hip'],core:['plank','deadbug','hollow','splank','birddog'],bi:['curl','hammer','concentration'],tri:['diamond','benchdip','kickback'],delt:['lat','reardelt','frontraise'],calf:['calf'],
+   cardio:['rope','run','walk','bike'],fin:['burpee','kbswing','mclimb','highknees']},
+ kropp:{knee:['bwsquat','jumpsq','wallsit'],hinge:['bridge','backext','superman'],hpush:['pushup','widepush','inclinepush'],vpush:['pike','pushup'],hpull:['invrow','superman','birddog'],vpull:['invrow','superman'],
+   lunge:['bwlunge','revlunge','sidelunge','pistol'],glute:['bridge','glkick'],core:['plank','deadbug','hollow','mclimb','splank'],bi:['invrow'],tri:['diamond','benchdip'],delt:['pike'],calf:['calf'],
+   cardio:['run','walk','rope'],fin:['burpee','mclimb','highknees','skater','jumpsq']}};
+const PTPL={
+ helA:['Helkropp A',['knee','hpush','hpull','hinge','core','delt','bi']],helB:['Helkropp B',['hinge','vpush','vpull','lunge','core','tri','calf']],helC:['Helkropp C',['knee','hpush','hpull','glute','core','delt','tri']],
+ push:['Bröst, axlar och triceps',['hpush','vpush','hpush','delt','tri','tri','core']],pull:['Rygg och biceps',['vpull','hpull','hpull','delt','bi','bi','core']],ben:['Ben och säte',['knee','hinge','lunge','glute','calf','core','knee']],
+ over:['Överkropp',['hpush','hpull','vpush','vpull','bi','tri','delt']],under:['Underkropp',['knee','hinge','lunge','glute','calf','core','knee']],
+ kond:['Kondition och bål',['cardio','fin','core','fin','core','cardio','fin']]};
+const SPLIT={1:['helA'],2:['helA','helB'],3:{nyb:['helA','helB','helC'],x:['push','pull','ben']},4:['over','under','over','under'],5:['push','pull','ben','over','under'],6:['push','pull','ben','push','pull','ben']};
+const WDAYS={1:[0],2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5],6:[0,1,2,3,4,5]};
+const okEx=id=>LIB.some(e=>e.id===id);
+const RISK={knä:['jumpsq','boxjump','pistol','skater','jumplunge','bulgar','sidelunge','burpee','highknees','rope'],rygg:['dl','goodmorning','row','pendlay','trapbar','superman','backext','kbswing'],axel:['ohp','pike','dip','arnold','pushpress','uprow','benchdip','landmine']};
+function suggestTraining(P){
+  const d=Math.max(1,Math.min(6,num(P.days)||3)),lvl=P.lvl||'nyb',goal=P.goal||'halsa',pool=POOL[P.eq||'gym'],nEx=num(P.min)<=30?4:num(P.min)<=45?5:num(P.min)<=60?6:7;
+  let keys=SPLIT[d];if(!Array.isArray(keys))keys=lvl==='nyb'?keys.nyb:keys.x;keys=keys.slice();
+  if((goal==='kondition'&&d>=2)||(goal==='ner'&&d>=4))keys[keys.length-1]='kond';
+  if(goal==='kondition'&&d>=5)keys[1]='kond';
+  const sch={styrka:{c:[4,'4–6'],a:[3,'8–10']},muskler:{c:[4,'8–12'],a:[3,'10–15']},ner:{c:[3,'10–12'],a:[3,'12–15']},kondition:{c:[3,'12–15'],a:[2,'15–20']},halsa:{c:[3,'8–12'],a:[2,'10–15']}}[goal];
+  const adj=lvl==='nyb'?-1:lvl==='avanc'?1:0,COMP=['knee','hinge','hpush','vpush','hpull','vpull','lunge'],used={},inj=norm(P.inj||''),avoid=new Set(Object.entries(RISK).filter(([k])=>inj.includes(norm(k))).flatMap(([,v])=>v));
+  const pick=(pat,k)=>{let L=(pool[pat]||[]).filter(okEx);const L2=L.filter(id=>!avoid.has(id));if(L2.length)L=L2;if(!L.length)return null;used[pat]=(used[pat]||0);const off=goal==='styrka'&&!used[pat]?0:lvl==='nyb'?Math.floor(Math.random()*Math.min(2,L.length)):Math.floor(Math.random()*L.length);for(let i=0;i<L.length;i++){const id=L[(off+used[pat]+i)%L.length];if(!k.has(id)){used[pat]++;return id}}return null};
+  const days=keys.map((key,i)=>{const [n,pats]=PTPL[key],k=new Set(),items=[];
+    for(const pat of pats){if(items.length>=nEx)break;const id=pick(pat,k);if(!id)continue;k.add(id);const e=EX(id),comp=COMP.includes(pat);
+      let s=Math.max(2,(comp?sch.c[0]:sch.a[0])+adj),r=comp?sch.c[1]:sch.a[1];
+      if(e.t==='t')r=lvl==='nyb'?'20–30 s':'30–45 s';if(e.t==='c'){s=1;r=id==='walk'?'30–45 min rask promenad':goal==='kondition'?'8 × 1 min hårt, 1 min lugnt':'15–20 min';}
+      if(pat==='fin'&&e.t!=='c'){s=3;r='40 s arbete, 20 s vila'}
+      items.push({ex:id,s,r,kg:''})}
+    if(goal==='ner'&&key!=='kond'&&items.length<nEx+1){const id=pick('fin',k);if(id)items.push({ex:id,s:3,r:'40 s arbete, 20 s vila',kg:''})}
+    return {n:(keys.filter(x=>x===key).length>1?n+' '+(keys.slice(0,i+1).filter(x=>x===key).length):n),wd:String(WDAYS[d][i]),items}});
+  const name={ner:'Viktnedgång',muskler:'Muskelbygge',styrka:'Styrka',kondition:'Kondition',halsa:'Hälsa och styrka'}[goal]+`, ${d} ${d===1?'pass':'pass'} i veckan`;
+  const note=[{ner:'Fokus på helkropp och puls. Kombinera med kostplanen och vardagsrörelse, sikta på 8 000–10 000 steg om dagen.',muskler:'Fokus på muskelbygge. Öka vikt eller reps varje vecka och ät tillräckligt med protein.',styrka:'Fokus på tunga basövningar med lite längre vila. Teknik först, sedan vikt.',kondition:'Fokus på kondition och uthållighet, med styrka för att hålla kroppen stark.',halsa:'Ett balanserat upplägg för en starkare och friskare kropp. Kvalitet före kvantitet.'}[goal],
+    lvl==='nyb'?'Du är ny, så vi börjar lugnt: lätta vikter och bra teknik de första veckorna.':'',P.inj?'Tänk på: '+P.inj+(avoid.size?'. Övningar som belastar det extra är bortvalda.':''):''].filter(Boolean).join(' ');
+  return {title:name,note,days}}
+const actFromDays=d=>d<=1?1.375:d<=3?1.55:d<=5?1.725:1.9;
+function suggestDietFor(P){const goal={ner:'ner',muskler:'upp',styrka:'behall',kondition:'behall',halsa:'behall'}[P.goal]||'behall';
+  const calc={sex:P.sex,age:P.age,h:P.h,w:P.w,act:actFromDays(num(P.days)),goal},r=calcNeeds(calc);if(!r)return null;
+  const nm=r.kcal>2800?5:4,meals=suggestDay({kcal:r.kcal,p:r.p,n:nm,veg:!!P.veg}).map(m=>({n:m.n,dish:m.t,items:m.items,t:''}));
+  return {title:'Kostplan, '+({ner:'viktnedgång',upp:'muskelbygge',behall:'balans'}[goal]),data:{calc,calcRes:r,kcal:String(r.kcal),prot:String(r.p),kolh:String(r.c),fett:String(r.f),water:String(Math.round(num(P.w)*0.035*10)/10),nm,veg:!!P.veg,
+    note:{ner:'Ett lagom underskott för en hållbar viktnedgång, ungefär 0,5 kg i veckan. Protein i varje måltid hjälper dig att behålla musklerna.',upp:'Ett litet överskott för att bygga muskler. Ät regelbundet och få i dig protein i varje måltid.',behall:'Energi i balans med fokus på bra råvaror, protein och regelbundna måltider.'}[goal],
+    meals,tips:'Drick vatten till varje måltid\nGrönsaker eller frukt till varje måltid\nPlanera veckans mat i förväg'}}}
+function profHtml(P){const bmi=num(P.w)&&num(P.h)?num(P.w)/Math.pow(num(P.h)/100,2):0;
+  return `<section class="card stack"><p class="mut sm" style="margin:0">Fyll i det du vet om ${esc(ptC.n)}. Vikt och mått hämtas från appen om klienten har loggat dem.</p>
+  ${calcFormP(P)}
+  <div class="row nowrap"><label class="pf" style="flex:1"><span>Midja cm</span><input id="pf-waist" inputmode="decimal" value="${esc(P.waist||'')}"></label><label class="pf" style="flex:1"><span>Pass per vecka</span><select id="pf-days">${[1,2,3,4,5,6].map(x=>`<option${+(P.days||3)===x?' selected':''}>${x}</option>`).join('')}</select></label></div>
+  <label class="pf"><span>Mål</span><select id="pf-goal">${PGOALS.map(([v,l])=>`<option value="${v}"${(P.goal||'halsa')===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  <label class="pf"><span>Erfarenhet</span><select id="pf-lvl">${PLVL.map(([v,l])=>`<option value="${v}"${(P.lvl||'nyb')===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  <label class="pf"><span>Tränar</span><select id="pf-eq">${PEQ.map(([v,l])=>`<option value="${v}"${(P.eq||'gym')===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  <div class="row nowrap"><label class="pf" style="flex:1"><span>Minuter per pass</span><select id="pf-min">${[30,45,60,75].map(x=>`<option${+(P.min||60)===x?' selected':''}>${x}</option>`).join('')}</select></label><label class="pf" style="flex:1"><span>Kost</span><select id="pf-veg"><option value="">Allt</option><option value="1"${P.veg?' selected':''}>Vegetarisk</option></select></label></div>
+  <label class="pf"><span>Skador eller annat att tänka på</span><input id="pf-inj" value="${esc(P.inj||'')}" placeholder="T.ex. ont i vänster knä"></label>
+  <button class="btn pri big" data-act="pfgo">Ge förslag</button></section>${bmi?`<p class="mut sm">BMI ${f1(bmi)}. BMI säger inget om muskelmassa, så se det som en grov fingervisning.</p>`:''}<div id="pfout"></div>`}
+function calcFormP(P){return `<div class="row nowrap"><label class="pf" style="flex:1"><span>Kön</span><select id="pf-sex"><option value="m"${P.sex!=='k'?' selected':''}>Man</option><option value="k"${P.sex==='k'?' selected':''}>Kvinna</option></select></label><label class="pf" style="flex:1"><span>Ålder</span><input id="pf-age" inputmode="numeric" value="${esc(P.age||'')}"></label></div>
+  <div class="row nowrap"><label class="pf" style="flex:1"><span>Längd cm</span><input id="pf-h" inputmode="numeric" value="${esc(P.h||'')}"></label><label class="pf" style="flex:1"><span>Vikt kg</span><input id="pf-w" inputmode="decimal" value="${esc(P.w||'')}"></label></div>`}
+let PFS=null;
+function profOut(){const el=$('#pfout');if(!el||!PFS)return;const {tr,di,P}=PFS,r=di&&di.data.calcRes,waistLim=P.sex==='k'?80:94;
+  const tot=di?nut(di.data.meals.flatMap(m=>m.items)):null;
+  el.innerHTML=`<h2>Förslag</h2>${r?`<div class="card"><div class="kpis"><div><div class="big-n">${r.kcal}</div><span>kcal per dag</span></div><div><div class="big-n">${r.p}</div><span>g protein</span></div><div><div class="big-n">${r.tdee}</div><span>kcal för att behålla vikten</span></div></div>${num(P.waist)>waistLim?`<p class="sm" style="margin:8px 0 0">Midjemåttet är över ${waistLim} cm. Enligt WHO:s riktvärden innebär det en ökad hälsorisk, så midjan är ett bra mått att följa.</p>`:''}</div>`:'<p class="mut">Fyll i kön, ålder, längd och vikt för att få ett kostförslag.</p>'}
+  <section class="card"><div class="lbl">Träning</div><h3 style="margin:4px 0">${esc(tr.title)}</h3><p class="mut sm" style="margin:0 0 6px">${esc(tr.note)}</p>${tr.days.map(d=>`<div class="ptday"><div><strong>${esc(d.n)}</strong> <span class="tagc">${WDS[+d.wd]}</span><div class="mut sm">${d.items.map(it=>esc(EX(it.ex).n)+' '+(it.s>1?it.s+'×':'')+esc(it.r)).join(' · ')}</div></div></div>`).join('')}
+  <div class="row" style="margin-top:10px"><button class="btn pri" data-act="pfuse" data-v="t">Öppna som program</button><button class="btn" data-act="pfnew" data-v="t">Nytt förslag</button></div></section>
+  ${di?`<section class="card"><div class="lbl">Kost</div><h3 style="margin:4px 0">${esc(di.title)}</h3><p class="mut sm" style="margin:0 0 6px">${esc(di.data.note)}</p>${di.data.meals.map(m=>`<div class="ptday"><div><strong>${esc(m.n)}</strong><div class="mut sm">${esc(m.dish)} · ${r0(nut(m.items).kcal)} kcal</div></div></div>`).join('')}<p class="sm" style="margin:8px 0 0">${nutLine(tot)}</p>
+  <div class="row" style="margin-top:10px"><button class="btn pri" data-act="pfuse" data-v="d">Öppna som kostplan</button><button class="btn" data-act="pfnew" data-v="d">Nytt förslag</button></div></section>`:''}
+  <p class="mut sm">Förslagen är en startpunkt. Öppna dem, justera efter klienten och tryck Spara och skicka.</p>`;
+  setTimeout(()=>el.scrollIntoView({block:'start',behavior:'smooth'}),50)}
+const readProf=()=>({sex:$('#pf-sex').value,age:$('#pf-age').value,h:$('#pf-h').value,w:$('#pf-w').value,waist:$('#pf-waist').value,days:+$('#pf-days').value,goal:$('#pf-goal').value,lvl:$('#pf-lvl').value,eq:$('#pf-eq').value,min:+$('#pf-min').value,veg:!!$('#pf-veg').value,inj:$('#pf-inj').value.trim()});
+async function profAfter(cid){const P=(S.ptprof||{})[cid]||{};if(P.w&&P.waist)return;
+  try{const r=await sb.from('user_state').select('data').eq('user_id',cid).maybeSingle();const st=(r.data&&r.data.data)||{},bw=(st.bw||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)),mt=(st.mat||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));
+    const w=$('#pf-w'),wa=$('#pf-waist');if(w&&!w.value&&bw.length)w.value=bw[bw.length-1].kg;if(wa&&!wa.value&&mt.length&&mt[mt.length-1].waist)wa.value=mt[mt.length-1].waist}catch(e){}}
+Object.assign(PACT,{
+  pfgo:()=>{const P=readProf();S.ptprof=S.ptprof||{};S.ptprof[ptC.id]=P;save();PFS={cid:ptC.id,P,tr:suggestTraining(P),di:suggestDietFor(P)};profOut()},
+  pfnew:b=>{if(!PFS)return;if(b.dataset.v==='t')PFS.tr=suggestTraining(PFS.P);else PFS.di=suggestDietFor(PFS.P);profOut()},
+  pfuse:b=>{if(!PFS)return;if(b.dataset.v==='t'){const t=PFS.tr;ptEdit={kind:'training',title:t.title,data:{note:t.note,days:JSON.parse(JSON.stringify(t.days))},active:true}}
+    else{const d=PFS.di;ptEdit={kind:'diet',title:d.title,data:JSON.parse(JSON.stringify(d.data)),active:true,cw:PFS.P.w}}render();$('#scroll').scrollTop=0}
+});
 
 /* ---------- sheet, toast ---------- */
 let sheetCb=null;
