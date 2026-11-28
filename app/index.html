@@ -2742,9 +2742,10 @@ Pdf.prototype.build=function(){const N=this.pages.length;this.pages.forEach((p,i
   let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
   const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${x}\n%%EOF\n`;
   return out};
+const MOBILE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function pdfDeliver(doc,name){const s=doc.build(),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;
   const blob=new Blob([u],{type:'application/pdf'}),fn=name.replace(/[\\/:*?"<>|]/g,'')+'.pdf';window.__lastPdf=u;
-  try{const f=new File([blob],fn,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const f=new File([blob],fn,{type:'application/pdf'});if(MOBILE&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);toast('PDF:en är skapad')}
 const GREEN=[61,92,0],INK=[20,20,20],MUT=[110,116,106],ZEB=[246,248,242],DARK=[10,10,10];
 function pdfNote(doc,t){if(!t)return;const L=doc.wrap(t,10.5,0,PW-2*PM-26),h=L.length*15+18;doc.need(h);doc.rect(PM,doc.y,PW-2*PM,h,[243,246,236]);doc.rect(PM,doc.y,4,h,[182,247,0]);L.forEach((l,i)=>doc.text(PM+16,doc.y+21+i*15,l,{size:10.5,c:INK}));doc.y+=h+16}
@@ -3096,7 +3097,7 @@ Object.assign(PACT,{
   dday:b=>{dietDay=+b.dataset.v;const p=(PT.progs||[]).find(x=>x.id===b.dataset.p);if(p)openSheet(p.title,dietHtml(p))},
   shopopen:b=>{const p=(PT.progs||[]).find(x=>x.id===b.dataset.p)||(PTD.progs||[]).find(x=>x.id===b.dataset.p);if(p)openSheet('Inköpslista',shopHtml(p))},
   shopshare:async b=>{const p=(PT.progs||[]).find(x=>x.id===b.dataset.p)||(PTD.progs||[]).find(x=>x.id===b.dataset.p);if(!p)return;const t='Inköpslista: '+p.title+'\n\n'+shopList(p).text;
-    try{if(navigator.share){await navigator.share({title:'Inköpslista',text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
+    try{if(MOBILE&&navigator.share){await navigator.share({title:'Inköpslista',text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
     try{await navigator.clipboard.writeText(t);toast('Listan är kopierad')}catch(e){toast('Kunde inte kopiera')}},
   dweek:()=>{const d=ptEdit.data;if(!num(d.kcal)){toast('Räkna ut eller skriv in kcal först');return}const nm=+($('#dn-n')?$('#dn-n').value:(d.nm||4));
     const used={};d.week=Array.from({length:7},()=>{let best=null;for(let k=0;k<6;k++){const ms=suggestDay({kcal:d.kcal,p:d.prot,n:nm,veg:d.veg,no:d.no,dis:d.dis});const rep=ms.reduce((a,m)=>a+(used[m.t]||0),0);if(!best||rep<best.rep)best={ms,rep}}best.ms.forEach(m=>used[m.t]=(used[m.t]||0)+1);return best.ms.map(m=>({n:m.n,dish:m.t,items:m.items,t:''}))});
