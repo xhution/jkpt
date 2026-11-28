@@ -2616,7 +2616,7 @@ const WIN={'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147
 const pdfStr=t=>{let o='';for(const ch of String(t==null?'':t)){let c=ch.codePointAt(0);if(WIN[ch])c=WIN[ch];else if(c>255||(c>126&&c<160))continue;
   if(c===40||c===41||c===92)o+='\\'+ch;else if(c<32)o+=' ';else if(c>126)o+='\\'+c.toString(8).padStart(3,'0');else o+=ch}return o};
 let PDFLOGO=null;
-function pdfLogoPrep(){if(PDFLOGO)return;const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');x.fillStyle='#0a0a0a';x.fillRect(0,0,160,160);x.drawImage(im,0,0,160,160);PDFLOGO=atob(c.toDataURL('image/jpeg',0.92).split(',')[1])}catch(e){}};im.src='icon-192.png'}
+function pdfLogoPrep(){if(PDFLOGO)return;const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=320;const x=c.getContext('2d');x.fillStyle='#0a0a0a';x.fillRect(0,0,320,320);x.drawImage(im,0,0,320,320);PDFLOGO=atob(c.toDataURL('image/jpeg',0.92).split(',')[1])}catch(e){}};im.src='icon-512.png'}
 const MCV=document.createElement('canvas').getContext('2d');
 class Pdf{
   constructor(title){this.title=title;this.pages=[];this.y=0;this.useLogo=false}
@@ -2631,17 +2631,17 @@ class Pdf{
   para(x,t,o){o=o||{};const size=o.size||10,lh=o.lh||size*1.4,L=this.wrap(t,size,o.bold,o.maxw||PW-2*PM);L.forEach(l=>{this.need(lh);this.text(x,this.y+size,l,o);this.y+=lh})}
   img(x,y,w,h){this.useLogo=true;this.cur.push(`q ${w} 0 0 ${h} ${x} ${(PH-y-h).toFixed(2)} cm /Im1 Do Q`)}
   header(first,sub){
-    if(first){this.rect(0,0,PW,122,[10,10,10]);if(PDFLOGO)this.img(PM,26,70,70);const tx=PDFLOGO?PM+86:PM;
+    if(first){this.rect(0,0,PW,122,[10,10,10]);if(PDFLOGO)this.img(PM-6,14,94,94);const tx=PDFLOGO?PM+102:PM;
       this.text(tx,44,'JOACHIM KANTOLA PT',{size:9,bold:1,c:[182,247,0]});this.text(tx,76,this.title,{size:26,bold:1,c:[255,255,255]});this.text(tx,98,sub||'',{size:10.5,c:[190,196,186]});
       this.rect(0,122,PW,4,[182,247,0]);this.y=150}
-    else{this.rect(0,0,PW,34,[10,10,10]);this.text(PM,22,'JOACHIM KANTOLA PT',{size:8,bold:1,c:[182,247,0]});this.text(PW-PM,22,this.title,{size:8,c:[190,196,186],align:'right'});this.rect(0,34,PW,2,[182,247,0]);this.y=58}}
+    else{this.rect(0,0,PW,34,[10,10,10]);if(PDFLOGO)this.img(PM-4,4,26,26);this.text(PDFLOGO?PM+30:PM,22,'JOACHIM KANTOLA PT',{size:8,bold:1,c:[182,247,0]});this.text(PW-PM,22,this.title,{size:8,c:[190,196,186],align:'right'});this.rect(0,34,PW,2,[182,247,0]);this.y=58}}
   need(h){if(this.y+h>PH-52){this.add();this.header(false)}}
 }
 Pdf.prototype.build=function(){const N=this.pages.length;this.pages.forEach((p,i)=>{this.cur=p;this.line(PM,PH-38,PW-PM,PH-38,[210,214,205],0.6);this.text(PM,PH-24,'Joachim Kantola · Personlig tränare och kostrådgivare · @fitnessjoachim',{size:7.5,c:[120,126,116]});this.text(PW-PM,PH-24,`Sida ${i+1} av ${N}`,{size:7.5,c:[120,126,116],align:'right'})});
   const objs=[];const add=s=>{objs.push(s);return objs.length};
   const cat=add(''),pages=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const info=add(`<< /Title (${pdfStr(this.title)}) /Author (${pdfStr('Joachim Kantola PT')}) /Producer (JoachimKantola PT) >>`);
-  let im=0;if(this.useLogo&&PDFLOGO)im=add(`<< /Type /XObject /Subtype /Image /Width 160 /Height 160 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${PDFLOGO.length} >>\nstream\n${PDFLOGO}\nendstream`);
+  let im=0;if(this.useLogo&&PDFLOGO)im=add(`<< /Type /XObject /Subtype /Image /Width 320 /Height 320 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${PDFLOGO.length} >>\nstream\n${PDFLOGO}\nendstream`);
   const kids=[];this.pages.forEach(p=>{const c=p.join('\n'),cs=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >> /Contents ${cs} 0 R >>`))});
   objs[cat-1]=`<< /Type /Catalog /Pages ${pages} 0 R >>`;objs[pages-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
   let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
