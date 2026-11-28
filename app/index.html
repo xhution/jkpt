@@ -208,7 +208,7 @@ summary::-webkit-details-marker{display:none}
 .prow:first-child{border-top:0}
 .tcard{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;margin-top:12px;color:var(--ink);font:inherit;cursor:pointer;border-left:6px solid #fff}
 .cd b.tm{background:#fff;border-radius:2px}
-.tabs button{font-size:12px}
+.tabs button{font-size:11px;letter-spacing:-.01em}
 .logob{border:0;background:none;padding:0;cursor:pointer;border-radius:50%;flex:none}
 .who{display:flex;align-items:center;gap:8px;border:0;background:var(--card);color:var(--ink);border-radius:24px;padding:5px 12px 5px 5px;cursor:pointer;font:inherit;max-width:58%;flex:none;text-align:left}
 .wt{display:flex;flex-direction:column;line-height:1.2;min-width:0}
@@ -345,8 +345,8 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 .bars .tr{height:14px;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,var(--card))}
 .bars .tr div{height:100%;border-radius:7px;background:var(--acc)}
 .bars span:last-child,.bars .v{text-align:right;font-weight:600;white-space:nowrap}
-.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs button{border:0;background:none;color:var(--mut);font:600 13px Barlow,sans-serif;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative}
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs button{border:0;background:none;color:var(--mut);font:600 11px Barlow,sans-serif;letter-spacing:-.01em;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative}
 .tabs button[aria-current=page]{color:var(--ink)}
 .tabs svg{width:24px;height:24px}
 .tabs .live{position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--acc)}
@@ -372,6 +372,7 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
   <nav class="tabs" aria-label="Flikar">
     <button data-act="tab" data-t="idag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h20M5 7v10M8 5v14M16 5v14M19 7v10"/></svg>Idag<i class="live" id="liveDot" hidden></i></button>
     <button data-act="tab" data-t="schema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>Schema</button>
+    <button data-act="tab" data-t="kost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c-1.5-2-5-2.2-6.3.6-1.4 3 .3 8.4 2.6 10.9 1.2 1.3 2.4 1.2 3.7.5 1.3.7 2.5.8 3.7-.5 2.3-2.5 4-7.9 2.6-10.9C17 4.8 13.5 5 12 7z"/><path d="M12 7c0-2 1-3.5 3-4"/></svg>Kost</button>
     <button data-act="tab" data-t="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M4 16l5-6 4 3 7-8"/></svg>Statistik</button>
     <button data-act="tab" data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="15" r="1" fill="currentColor"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg>Kalender</button>
     <button data-act="tab" data-t="ovn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Övningar</button>
@@ -2503,8 +2504,7 @@ function kostView(){
   const nextSlot=DSLOTS.find(sl=>!L.some(it=>(it.s||'Mellanmål')===sl))||'Mellanmål';
   let sug='';if(tg&&left.kcal>150){if(!kSug||kSug.day!==kDay||kSug.slot!==nextSlot){const remaining=DSLOTS.filter(sl=>!L.some(it=>(it.s||'Mellanmål')===sl)).length||1;const share=nextSlot==='Mellanmål'?Math.min(left.kcal,350):left.kcal/Math.max(1,remaining-(remaining>1&&DSLOTS.includes('Mellanmål')?0.5:0));kSug=Object.assign(suggestMeal(Math.max(200,Math.min(left.kcal,share)),Math.max(10,left.p/remaining),nextSlot,S.kostVeg),{day:kDay,slot:nextSlot})}
     sug=`<section class="card ksug"><div class="lbl">Förslag till ${nextSlot.toLowerCase()}</div><h3 style="margin:4px 0">${esc(kSug.t)}</h3><div class="mut sm">${kSug.items.map(it=>`${it.g} g ${esc(food(it.f).n.replace(/ \(.*\)/,''))}`).join(' · ')}</div><div class="sm" style="margin-top:6px">${nutLine(nut(kSug.items))}</div><div class="row" style="margin-top:10px"><button class="btn pri" data-act="fsugadd">Lägg till</button><button class="btn" data-act="fsugnew">Annat förslag</button></div></section>`}
-  return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button>
-<div class="calh"><button class="btn" data-act="kday" data-v="-1" aria-label="Föregående dag">‹</button><div style="text-align:center"><h2 style="margin:0">${dlbl}</h2><div class="mut sm">${tg?esc(tg.src):'Inget mål än'}</div></div><button class="btn" data-act="kday" data-v="1" aria-label="Nästa dag"${kDay>=today?' disabled':''}>›</button></div>
+  return `<div class="calh"><button class="btn" data-act="kday" data-v="-1" aria-label="Föregående dag">‹</button><div style="text-align:center"><h2 style="margin:0">${dlbl}</h2><div class="mut sm">${tg?esc(tg.src):'Inget mål än'}</div></div><button class="btn" data-act="kday" data-v="1" aria-label="Nästa dag"${kDay>=today?' disabled':''}>›</button></div>
 <section class="card"><div class="kbig"><b>${r0(n.kcal)}</b><span>${tg?`av ${r0(tg.kcal)} kcal · ${left.kcal>=0?r0(left.kcal)+' kvar':r0(-left.kcal)+' över'}`:'kcal'}</span></div>${bar('Protein',n.p,tg&&tg.p,'g')}${bar('Kolhydrater',n.c,tg&&tg.c,'g')}${bar('Fett',n.f,tg&&tg.f,'g')}
 ${tg?'':`<button class="btn pri big" style="margin-top:10px" data-act="kcalc">Räkna ut mitt behov</button>`}</section>
 ${sug}${slots}
@@ -2537,7 +2537,7 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('input',e=>{if(e.target.id==='fq'){foodQ=e.target.value;fillFoods()}});
 async function clientWeight(cid){try{const r=await sb.from('user_state').select('data').eq('user_id',cid).maybeSingle();const bw=((r.data&&r.data.data&&r.data.data.bw)||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));return bw.length?bw[bw.length-1].kg:''}catch(e){return ''}}
 Object.assign(PACT,{
-  kostopen:()=>{tab='kost';kDay=null;if(S.food){const old=isoDay(Date.now()-200*864e5);Object.keys(S.food).forEach(k=>{if(k<old||!S.food[k].length)delete S.food[k]})}render();$('#scroll').scrollTop=0},
+  kostopen:()=>{tab='kost';try{localStorage.setItem('lyft.tab',tab)}catch(e){}kDay=null;if(S.food){const old=isoDay(Date.now()-200*864e5);Object.keys(S.food).forEach(k=>{if(k<old||!S.food[k].length)delete S.food[k]})}render();$('#scroll').scrollTop=0},
   kday:b=>{const d=dday(kDay);d.setDate(d.getDate()+(+b.dataset.v));const k=isoDay(d.getTime());if(k>isoDay(Date.now()))return;kDay=k;render()},
   kveg:()=>{S.kostVeg=!S.kostVeg;kSug=null;save();render()},
   kcalc:()=>{const bw=(S.bw||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)),o=Object.assign({},S.kostProf||{});if(bw.length)o.w=bw[bw.length-1].kg;
