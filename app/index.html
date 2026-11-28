@@ -1630,7 +1630,7 @@ function activeView(){
 function schemaView(){
   const days=DAYS.map((n,i)=>{const p=S.plan[i];return `<section class="card daycard"><div class="dh"><span class="dn">${DS[i]}</span><input id="dn-${i}" data-name="${i}" value="${esc(S.names[i])}" placeholder="${p.length?'Namn på passet':'Vilodag'}" aria-label="Namn på ${n}s pass">${p.length?`<button class="btn" data-act="start" data-d="${i}">Starta</button>`:'<span></span>'}</div>${p.length?`<ul class="pl">${(()=>{const lk=LK(i),gg=groups(p.map((x,j)=>!!lk[j]&&j<p.length-1));return p.map((id,j)=>`<li class="${gg[j]?'ssl':''}"><span>${gg[j]?`<b class="sslbl">${gg[j]}</b> `:''}${esc(EX(id).n)}</span>${j<p.length-1?`<button class="x lkb${lk[j]?' on':''}" data-act="lk" data-d="${i}" data-j="${j}" aria-pressed="${!!lk[j]}" aria-label="Superset med nästa övning"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>`:''}${j?`<button class="x" data-act="up" data-d="${i}" data-j="${j}" aria-label="Flytta upp">↑</button>`:''}<button class="x" data-act="rmplan" data-d="${i}" data-j="${j}" aria-label="Ta bort">×</button></li>`).join('')})()}</ul>`:''}<button class="btn" style="margin-top:8px" data-act="addplan" data-d="${i}">+ Övning</button></section>`}).join('');
   const rests=[60,90,120,180].map(s=>`<button class="btn${S.rest===s?' on':''}" data-act="setrest" data-v="${s}">${s<120?s+' s':s/60+' min'}</button>`).join('');
-  return `<p class="mut" style="margin:0">Din vecka. Dagar utan övningar är vilodagar.</p><button class="btn big" style="margin-top:10px" data-act="remopen">🔔 Påminnelser i kalendern</button>${days}<p class="mut sm">Länkikonen gör en övning till superset med nästa. Vilotimern startar först efter sista övningen i ett superset.</p><h2>Vilotid mellan set</h2><div class="row">${rests}</div><h2>Ansträngning per set</h2><div class="row">${[['off','Av'],['rir','RIR'],['rpe','RPE']].map(([k,l])=>`<button class="btn${(S.eff||'off')===k?' on':''}" data-act="seteff" data-v="${k}">${l}</button>`).join('')}</div><p class="mut sm">RIR är hur många reps du hade kvar i tanken, RPE hur tungt det kändes på en skala 6–10. När du bockar av ett set väljer du ett värde. Går alla set lätt (RIR 3+ eller RPE 7 och lägre) ökar förslagen dubbelt så mycket nästa pass.</p>`;
+  return `<p class="mut" style="margin:0">Din vecka. Dagar utan övningar är vilodagar.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="remopen">🔔 Påminnelser</button><button class="btn" data-act="pdfplan">Schemat som PDF</button></div>${days}<p class="mut sm">Länkikonen gör en övning till superset med nästa. Vilotimern startar först efter sista övningen i ett superset.</p><h2>Vilotid mellan set</h2><div class="row">${rests}</div><h2>Ansträngning per set</h2><div class="row">${[['off','Av'],['rir','RIR'],['rpe','RPE']].map(([k,l])=>`<button class="btn${(S.eff||'off')===k?' on':''}" data-act="seteff" data-v="${k}">${l}</button>`).join('')}</div><p class="mut sm">RIR är hur många reps du hade kvar i tanken, RPE hur tungt det kändes på en skala 6–10. När du bockar av ett set väljer du ett värde. Går alla set lätt (RIR 3+ eller RPE 7 och lägre) ökar förslagen dubbelt så mycket nästa pass.</p>`;
 }
 let calM=null,calSel=null;
 const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
@@ -2174,7 +2174,7 @@ function ptToday(){
   tr.forEach(p=>{const d=p.data||{},days=d.days||[];
     h+=`<section class="card ptc"><div class="lbl">Program från ${esc(p.coach_name||'din PT')}</div><h2 style="margin:4px 0 4px">${esc(p.title)}</h2>${d.note?`<p class="mut" style="margin:0 0 8px">${esc(d.note)}</p>`:''}
     ${days.map((dy,i)=>`<div class="ptday"><div><strong>${esc(dy.n||'Pass '+(i+1))}</strong>${dy.wd!=null&&dy.wd!==''?` <span class="tagc">${WDS[dy.wd]}</span>`:''}<div class="mut sm">${(dy.items||[]).map(it=>esc(EX(it.ex).n)+(it.s?` ${it.s}×${esc(it.r||'')}`:'')).join(' · ')}</div></div><button class="btn${S.active?'':' pri'}" data-act="ptstart" data-p="${esc(p.id)}" data-d="${i}">Starta</button></div>`).join('')}
-    ${days.some(dy=>dy.wd!=null&&dy.wd!=='')?`<button class="btn txt" data-act="ptplan" data-p="${esc(p.id)}">Lägg in i mitt veckoschema</button>`:''}</section>`});
+    <div class="row" style="margin-top:6px">${days.some(dy=>dy.wd!=null&&dy.wd!=='')?`<button class="btn txt" data-act="ptplan" data-p="${esc(p.id)}">Lägg in i mitt veckoschema</button>`:''}<button class="btn txt" data-act="pdfp" data-p="${esc(p.id)}">Ladda ner som PDF</button></div></section>`});
   di.forEach(p=>{h+=`<button class="card tcard" data-act="ptdiet" data-p="${esc(p.id)}"><span class="lbl">Kostplan från ${esc(p.coach_name||'din PT')}</span><strong>${esc(p.title)}</strong><span class="mut sm">${p.data&&p.data.kcal?esc(p.data.kcal)+' kcal · ':''}${(p.data&&p.data.meals||[]).length} måltider · tryck för att öppna</span></button>`});
   if(isCoach())h+=`<button class="card tcard" data-act="ptopen"><span class="lbl">För dig som PT</span><strong>Mina klienter</strong><span class="mut sm">Program, kostplaner, pass och mått</span></button>`;
   return h;
@@ -2213,7 +2213,7 @@ async function ptAfter(){
   const el=$('#ptbody'),cid=ptC.id;
   if(ptSub==='prog'||ptSub==='kost'){const kind=ptSub==='prog'?'training':'diet';const r=await sb.from('programs').select('id,kind,title,data,active,coach_name,updated_at').eq('client_id',cid).eq('kind',kind).order('updated_at',{ascending:false});if(!$('#ptbody'))return;
     if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta. Har du kört databaskod del 3?</p>';return}PTD.progs=r.data;
-    el.innerHTML=(r.data.length?r.data.map(p=>`<section class="card"><div class="lbl">${p.active?'Aktivt':'Pausat'} · ${fdate(p.updated_at)}</div><h3 style="margin:4px 0">${esc(p.title)}</h3><div class="mut sm">${kind==='training'?`${(p.data.days||[]).length} pass · ${(p.data.days||[]).reduce((a,d)=>a+(d.items||[]).length,0)} övningar`:`${p.data.kcal?esc(p.data.kcal)+' kcal · ':''}${(p.data.meals||[]).length} måltider`}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="ptedit" data-id="${esc(p.id)}">Ändra</button><button class="btn" data-act="ptact" data-id="${esc(p.id)}">${p.active?'Pausa':'Aktivera'}</button><button class="btn txt" data-act="ptdel" data-id="${esc(p.id)}">Ta bort</button></div></section>`).join(''):`<p class="mut">Inga ${kind==='training'?'program':'kostplaner'} än.</p>`)+`<button class="btn pri big" style="margin-top:10px" data-act="ptnew" data-v="${kind}">+ ${kind==='training'?'Nytt program':'Ny kostplan'}</button>`;if(kind==='diet')ptDiary(cid);return}
+    el.innerHTML=(r.data.length?r.data.map(p=>`<section class="card"><div class="lbl">${p.active?'Aktivt':'Pausat'} · ${fdate(p.updated_at)}</div><h3 style="margin:4px 0">${esc(p.title)}</h3><div class="mut sm">${kind==='training'?`${(p.data.days||[]).length} pass · ${(p.data.days||[]).reduce((a,d)=>a+(d.items||[]).length,0)} övningar`:`${p.data.kcal?esc(p.data.kcal)+' kcal · ':''}${(p.data.meals||[]).length} måltider`}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="ptedit" data-id="${esc(p.id)}">Ändra</button><button class="btn" data-act="pdfc" data-id="${esc(p.id)}">PDF</button><button class="btn" data-act="ptact" data-id="${esc(p.id)}">${p.active?'Pausa':'Aktivera'}</button><button class="btn txt" data-act="ptdel" data-id="${esc(p.id)}">Ta bort</button></div></section>`).join(''):`<p class="mut">Inga ${kind==='training'?'program':'kostplaner'} än.</p>`)+`<button class="btn pri big" style="margin-top:10px" data-act="ptnew" data-v="${kind}">+ ${kind==='training'?'Nytt program':'Ny kostplan'}</button>`;if(kind==='diet')ptDiary(cid);return}
   if(ptSub==='pass'){const [w,c]=await Promise.all([sb.from('workouts').select('data').eq('user_id',cid).order('date',{ascending:false}).limit(30),sb.from('comments').select('id,workout_id,text,author_name,created_at').eq('client_id',cid)]);if(!$('#ptbody'))return;
     if(w.error){el.innerHTML='<p class="mut">Kunde inte hämta passen. Har du kört databaskod del 3?</p>';return}
     const ws=w.data.map(x=>x.data);PTD.cm=c.data||[];const seen=lsGet(UK('ptseen'),{});if(ws[0]){seen[cid]=ws[0].date;lsSet(UK('ptseen'),seen)}
@@ -2532,7 +2532,7 @@ ${sug}${slots}
 function dietHtml(p){const d=p.data||{},meals=(d.meals||[]).filter(m=>(m.t||'').trim()||(m.items||[]).length),all=nut(meals.flatMap(m=>m.items||[]));
   return `<div class="stack">${d.kcal||d.prot?`<div class="kpis">${d.kcal?`<div><div class="big-n">${esc(d.kcal)}</div><span>kcal per dag</span></div>`:''}${d.prot?`<div><div class="big-n">${esc(d.prot)}</div><span>g protein</span></div>`:''}${d.kolh?`<div><div class="big-n">${esc(d.kolh)}</div><span>g kolhydrater</span></div>`:''}${d.fett?`<div><div class="big-n">${esc(d.fett)}</div><span>g fett</span></div>`:''}${d.water?`<div><div class="big-n">${esc(d.water)}</div><span>liter vatten</span></div>`:''}</div>`:''}${d.note?`<p style="margin:0">${esc(d.note)}</p>`:''}
   ${meals.map(m=>{const mn=nut(m.items||[]);return `<div class="card meal"><div class="bh"><span class="lbl">${esc(m.n)}</span>${(m.items||[]).length?`<span class="mut sm">${r0(mn.kcal)} kcal · ${r0(mn.p)} g protein</span>`:''}</div>${m.dish?`<strong>${esc(m.dish)}</strong>`:''}${(m.items||[]).length?`<ul class="mlist">${m.items.map(it=>`<li><span>${esc(food(it.f).n)}</span><span>${food(it.f).u?r0(num(it.g)/food(it.f).por)+' st':esc(it.g)+' g'}</span></li>`).join('')}</ul>`:''}${m.t?`<p style="margin:4px 0 0;white-space:pre-line">${esc(m.t)}</p>`:''}</div>`}).join('')}
-  ${all.kcal?`<p class="sm" style="margin:0"><b>Hela dagen:</b> ${nutLine(all)}</p><button class="btn pri" data-act="fplanall" data-p="${esc(p.id)}">Logga hela dagen enligt planen</button>`:''}
+  ${all.kcal?`<p class="sm" style="margin:0"><b>Hela dagen:</b> ${nutLine(all)}</p><button class="btn pri" data-act="fplanall" data-p="${esc(p.id)}">Logga hela dagen enligt planen</button>`:''}<button class="btn" data-act="pdfp" data-p="${esc(p.id)}">Ladda ner som PDF</button>
   ${d.tips?`<h3 style="margin:6px 0 0">Tips</h3><p style="margin:0;white-space:pre-line">${esc(d.tips)}</p>`:''}<p class="mut sm">Från ${esc(p.coach_name||'din PT')} · uppdaterad ${fdate(p.updated_at)}</p></div>`}
 /* kostplanredigerare för PT */
 function dietEditor(){const P=ptEdit,d=P.data;d.calc=d.calc||{};const all=nut((d.meals||[]).flatMap(m=>m.items||[]));
@@ -2609,6 +2609,86 @@ async function ptDiary(cid){const u=await sb.from('user_state').select('data').e
   const nn=L=>L.reduce((a,it)=>{if(it.kcal!=null&&!it.f){a.kcal+=num(it.kcal);a.p+=num(it.p);return a}const f=fx(it.f),k=num(it.g)/100;a.kcal+=f.kcal*k;a.p+=f.p*k;return a},{kcal:0,p:0});
   const days=[];for(let i=0;i<7;i++){const k=isoDay(Date.now()-i*864e5);if(fd[k]&&fd[k].length)days.push([k,nn(fd[k])])}
   el.insertAdjacentHTML('beforeend',`<h2>Matdagbok, 7 dagar</h2><div class="card">${days.length?`<table class="rec"><tbody>${days.map(([k,n])=>`<tr><td>${fdate(dday(k))}</td><td>${r0(n.kcal)} kcal</td><td>${r0(n.p)} g protein</td></tr>`).join('')}</tbody></table><p class="mut sm" style="margin:8px 0 0">Snitt ${r0(days.reduce((a,d)=>a+d[1].kcal,0)/days.length)} kcal och ${r0(days.reduce((a,d)=>a+d[1].p,0)/days.length)} g protein per loggad dag.</p>`:'<p class="mut" style="margin:0">Klienten har inte loggat någon mat de senaste 7 dagarna.</p>'}</div>`)}
+
+/* ---------- PDF: egen liten generator (A4, Helvetica, WinAnsi) ---------- */
+const PW=595.28,PH=841.89,PM=40;
+const WIN={'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153};
+const pdfStr=t=>{let o='';for(const ch of String(t==null?'':t)){let c=ch.codePointAt(0);if(WIN[ch])c=WIN[ch];else if(c>255||(c>126&&c<160))continue;
+  if(c===40||c===41||c===92)o+='\\'+ch;else if(c<32)o+=' ';else if(c>126)o+='\\'+c.toString(8).padStart(3,'0');else o+=ch}return o};
+let PDFLOGO=null;
+function pdfLogoPrep(){if(PDFLOGO)return;const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');x.fillStyle='#0a0a0a';x.fillRect(0,0,160,160);x.drawImage(im,0,0,160,160);PDFLOGO=atob(c.toDataURL('image/jpeg',0.92).split(',')[1])}catch(e){}};im.src='icon-192.png'}
+const MCV=document.createElement('canvas').getContext('2d');
+class Pdf{
+  constructor(title){this.title=title;this.pages=[];this.y=0;this.useLogo=false}
+  add(){this.cur=[];this.pages.push(this.cur);return this}
+  rgb(c,s){return `${(c[0]/255).toFixed(3)} ${(c[1]/255).toFixed(3)} ${(c[2]/255).toFixed(3)} ${s}`}
+  rect(x,y,w,h,c){this.cur.push(`${this.rgb(c,'rg')} ${x.toFixed(2)} ${(PH-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`)}
+  line(x1,y1,x2,y2,c,w){this.cur.push(`${this.rgb(c,'RG')} ${w||0.6} w ${x1.toFixed(2)} ${(PH-y1).toFixed(2)} m ${x2.toFixed(2)} ${(PH-y2).toFixed(2)} l S`)}
+  w(t,size,bold){MCV.font=`${bold?'bold ':''}${size}px Arial, Helvetica, sans-serif`;return MCV.measureText(String(t)).width}
+  text(x,y,t,o){o=o||{};const size=o.size||10,b=o.bold;let X=x;if(o.align==='right')X=x-this.w(t,size,b);else if(o.align==='center')X=x-this.w(t,size,b)/2;
+    this.cur.push(`BT /${b?'F2':'F1'} ${size} Tf ${this.rgb(o.c||[20,20,20],'rg')} ${X.toFixed(2)} ${(PH-y).toFixed(2)} Td (${pdfStr(t)}) Tj ET`)}
+  wrap(t,size,bold,maxw){const out=[];String(t||'').split(/\n/).forEach(par=>{let line='';par.split(/\s+/).filter(Boolean).forEach(word=>{const tryL=line?line+' '+word:word;if(this.w(tryL,size,bold)<=maxw||!line)line=tryL;else{out.push(line);line=word}});out.push(line)});return out}
+  para(x,t,o){o=o||{};const size=o.size||10,lh=o.lh||size*1.4,L=this.wrap(t,size,o.bold,o.maxw||PW-2*PM);L.forEach(l=>{this.need(lh);this.text(x,this.y+size,l,o);this.y+=lh})}
+  img(x,y,w,h){this.useLogo=true;this.cur.push(`q ${w} 0 0 ${h} ${x} ${(PH-y-h).toFixed(2)} cm /Im1 Do Q`)}
+  header(first,sub){
+    if(first){this.rect(0,0,PW,122,[10,10,10]);if(PDFLOGO)this.img(PM,26,70,70);const tx=PDFLOGO?PM+86:PM;
+      this.text(tx,44,'JOACHIM KANTOLA PT',{size:9,bold:1,c:[182,247,0]});this.text(tx,76,this.title,{size:26,bold:1,c:[255,255,255]});this.text(tx,98,sub||'',{size:10.5,c:[190,196,186]});
+      this.rect(0,122,PW,4,[182,247,0]);this.y=150}
+    else{this.rect(0,0,PW,34,[10,10,10]);this.text(PM,22,'JOACHIM KANTOLA PT',{size:8,bold:1,c:[182,247,0]});this.text(PW-PM,22,this.title,{size:8,c:[190,196,186],align:'right'});this.rect(0,34,PW,2,[182,247,0]);this.y=58}}
+  need(h){if(this.y+h>PH-52){this.add();this.header(false)}}
+}
+Pdf.prototype.build=function(){const N=this.pages.length;this.pages.forEach((p,i)=>{this.cur=p;this.line(PM,PH-38,PW-PM,PH-38,[210,214,205],0.6);this.text(PM,PH-24,'Joachim Kantola · Personlig tränare och kostrådgivare · @fitnessjoachim',{size:7.5,c:[120,126,116]});this.text(PW-PM,PH-24,`Sida ${i+1} av ${N}`,{size:7.5,c:[120,126,116],align:'right'})});
+  const objs=[];const add=s=>{objs.push(s);return objs.length};
+  const cat=add(''),pages=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const info=add(`<< /Title (${pdfStr(this.title)}) /Author (${pdfStr('Joachim Kantola PT')}) /Producer (JoachimKantola PT) >>`);
+  let im=0;if(this.useLogo&&PDFLOGO)im=add(`<< /Type /XObject /Subtype /Image /Width 160 /Height 160 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${PDFLOGO.length} >>\nstream\n${PDFLOGO}\nendstream`);
+  const kids=[];this.pages.forEach(p=>{const c=p.join('\n'),cs=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >> /Contents ${cs} 0 R >>`))});
+  objs[cat-1]=`<< /Type /Catalog /Pages ${pages} 0 R >>`;objs[pages-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return out};
+async function pdfDeliver(doc,name){const s=doc.build(),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;
+  const blob=new Blob([u],{type:'application/pdf'}),fn=name.replace(/[\\/:*?"<>|]/g,'')+'.pdf';window.__lastPdf=u;
+  try{const f=new File([blob],fn,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);toast('PDF:en är skapad')}
+const GREEN=[61,92,0],INK=[20,20,20],MUT=[110,116,106],ZEB=[246,248,242],DARK=[10,10,10];
+function pdfNote(doc,t){if(!t)return;const L=doc.wrap(t,10.5,0,PW-2*PM-26),h=L.length*15+18;doc.need(h);doc.rect(PM,doc.y,PW-2*PM,h,[243,246,236]);doc.rect(PM,doc.y,4,h,[182,247,0]);L.forEach((l,i)=>doc.text(PM+16,doc.y+21+i*15,l,{size:10.5,c:INK}));doc.y+=h+16}
+function pdfTable(doc,cols,rows){/* cols: [label,width,align] */
+  const head=()=>{doc.rect(PM,doc.y,PW-2*PM,20,[24,24,24]);let x=PM;cols.forEach(([l,w,a])=>{doc.text(a==='right'?x+w-8:x+8,doc.y+13.5,l,{size:8.5,bold:1,c:[255,255,255],align:a==='right'?'right':undefined});x+=w});doc.y+=20};
+  doc.need(46);head();
+  rows.forEach((r,ri)=>{const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map(l=>l.length))*12.5+9;
+    if(doc.y+h>PH-52){doc.add();doc.header(false);head()}
+    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l,{size:9.5,bold:i===0,c:i===0?INK:[60,64,58],align:a==='right'?'right':undefined}));x+=w});doc.y+=h});
+  doc.line(PM,doc.y,PW-PM,doc.y,[200,205,195],0.6);doc.y+=14}
+function pdfH(doc,t,right){doc.need(92);doc.rect(PM,doc.y+2,4,18,[182,247,0]);doc.text(PM+12,doc.y+16,t,{size:15,bold:1,c:INK});if(right)doc.text(PW-PM,doc.y+16,right,{size:9.5,c:MUT,align:'right'});doc.y+=30}
+const sub=(who,from)=>[who?'För '+who:'',from?'Från '+from:'',new Date().toLocaleDateString('sv-SE',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · ');
+function pdfTraining(title,days,note,who,from){
+  const doc=new Pdf(title).add();doc.header(true,sub(who,from));pdfNote(doc,note);
+  days.forEach((d,i)=>{pdfH(doc,d.n||('Pass '+(i+1)),d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'');
+    pdfTable(doc,[['Övning',178],['Set',40,'right'],['Reps',58,'right'],['Vikt',52,'right'],['Tänk på',187]],(d.items||[]).map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';return [e.n,String(it.s||''),String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'',tip]}))});
+  doc.need(70);doc.text(PM,doc.y+4,'Så kör du programmet',{size:11,bold:1,c:INK});doc.y+=14;
+  ['Värm upp 5–10 minuter innan första övningen.','Vila 1–3 minuter mellan seten i basövningarna och 1 minut i övriga.','Klarar du alla reps i alla set med bra teknik: öka vikten nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:9.5,c:[60,64,58]}));
+  return doc}
+function pdfDiet(p,who){const d=p.data||{},doc=new Pdf(p.title||'Kostplan').add();doc.header(true,sub(who,p.coach_name));
+  const k=[[d.kcal,'kcal per dag'],[d.prot,'g protein'],[d.kolh,'g kolhydrater'],[d.fett,'g fett'],[d.water,'liter vatten']].filter(x=>num(x[0]));
+  if(k.length){const g=8,w=(PW-2*PM-g*(k.length-1))/k.length;k.forEach(([v,l],i)=>{const x=PM+i*(w+g);doc.rect(x,doc.y,w,58,DARK);doc.text(x+12,doc.y+30,String(v),{size:20,bold:1,c:[182,247,0]});doc.text(x+12,doc.y+47,l,{size:8.5,c:[230,233,226]})});doc.y+=74}
+  pdfNote(doc,d.note);let tot={kcal:0,p:0,c:0,f:0};
+  (d.meals||[]).filter(m=>(m.items||[]).length||(m.t||'').trim()).forEach(m=>{const n=nut(m.items||[]);tot.kcal+=n.kcal;tot.p+=n.p;tot.c+=n.c;tot.f+=n.f;
+    pdfH(doc,m.n,(m.items||[]).length?`${r0(n.kcal)} kcal · ${r0(n.p)} g protein`:'');if(m.dish){doc.need(18);doc.text(PM+12,doc.y+4,m.dish,{size:11,bold:1,c:GREEN});doc.y+=16}
+    if((m.items||[]).length)pdfTable(doc,[['Livsmedel',235],['Mängd',90,'right'],['kcal',70,'right'],['Protein',120,'right']],m.items.map(it=>{const f=food(it.f),nn=nut([it]);return [f.n,f.u?r0(num(it.g)/f.por)+' st ('+r0(num(it.g))+' g)':r0(num(it.g))+' g',String(r0(nn.kcal)),r0(nn.p)+' g']}));
+    if(m.t){doc.para(PM+12,m.t,{size:9.5,c:MUT,maxw:PW-2*PM-12});doc.y+=8}});
+  if(tot.kcal){doc.need(40);doc.rect(PM,doc.y,PW-2*PM,30,DARK);doc.text(PM+12,doc.y+19,'Hela dagen',{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,doc.y+19,`${r0(tot.kcal)} kcal · ${r0(tot.p)} g protein · ${r0(tot.c)} g kolhydrater · ${r0(tot.f)} g fett`,{size:9.5,c:[255,255,255],align:'right'});doc.y+=46}
+  if(d.tips){pdfH(doc,'Tips och regler');String(d.tips).split(/\n/).filter(x=>x.trim()).forEach(t=>doc.para(PM+10,'•  '+t.trim(),{size:10,c:[50,54,48],maxw:PW-2*PM-10}));doc.y+=6}
+  doc.para(PM,'Näringsvärdena är ungefärliga. Kött och fisk är angivet i rå vikt, ris, pasta och potatis i kokt vikt. Hör av dig om något inte passar, så justerar vi planen.',{size:8.5,c:MUT});
+  return doc}
+function pdfProgram(p,who){if(p.kind==='diet')return pdfDiet(p,who);const d=p.data||{};return pdfTraining(p.title||'Träningsprogram',d.days||[],d.note,who,p.coach_name)}
+Object.assign(PACT,{
+  pdfp:b=>{const p=(PT.progs||[]).find(x=>x.id===b.dataset.p);if(!p)return;pdfDeliver(pdfProgram(p,dispName()),p.title)},
+  pdfc:b=>{const p=(PTD.progs||[]).find(x=>x.id===b.dataset.id);if(!p)return;pdfDeliver(pdfProgram(p,ptC&&ptC.n),p.title+' – '+(ptC?ptC.n:''))},
+  pdfplan:()=>{const days=S.plan.map((p,i)=>({p,i})).filter(x=>x.p.length).map(({p,i})=>({n:S.names[i]||DAYS[i],wd:String(i),items:p.map(id=>{const t=EX(id).t,P2=S.prog&&S.prog[id];return {ex:id,s:t==='c'||t==='sp'?'':3,r:P2&&P2.lo?P2.lo+'–'+P2.hi:t==='w'?'8–10':t==='bw'?'10':t==='t'?'30 s':'',kg:''}})}));
+    if(!days.length){toast('Schemat är tomt');return}pdfDeliver(pdfTraining('Mitt träningsschema',days,'',dispName(),''),'Mitt träningsschema')}
+});
+pdfLogoPrep();
 
 /* ---------- sheet, toast ---------- */
 let sheetCb=null;
