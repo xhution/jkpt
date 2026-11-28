@@ -2616,6 +2616,46 @@ async function ptDiary(cid){const u=await sb.from('user_state').select('data').e
   const days=[];for(let i=0;i<7;i++){const k=isoDay(Date.now()-i*864e5);if(fd[k]&&fd[k].length)days.push([k,nn(fd[k])])}
   el.insertAdjacentHTML('beforeend',`<h2>Matdagbok, 7 dagar</h2><div class="card">${days.length?`<table class="rec"><tbody>${days.map(([k,n])=>`<tr><td>${fdate(dday(k))}</td><td>${r0(n.kcal)} kcal</td><td>${r0(n.p)} g protein</td></tr>`).join('')}</tbody></table><p class="mut sm" style="margin:8px 0 0">Snitt ${r0(days.reduce((a,d)=>a+d[1].kcal,0)/days.length)} kcal och ${r0(days.reduce((a,d)=>a+d[1].p,0)/days.length)} g protein per loggad dag.</p>`:'<p class="mut" style="margin:0">Klienten har inte loggat någon mat de senaste 7 dagarna.</p>'}</div>`)}
 
+/* ---------- QR-kod (byte-läge, felkorrigering M, version 1–10) ---------- */
+const QRgen=(()=>{
+  const ECC=[0,10,16,26,18,24,16,18,22,22,26],BLK=[0,1,1,1,2,2,4,4,4,5,5];
+  const raw=v=>{let r=(16*v+128)*v+64;if(v>=2){const n=Math.floor(v/7)+2;r-=(25*n-10)*n-55;if(v>=7)r-=36}return r};
+  const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z&255};
+  const divisor=d=>{const r=new Array(d).fill(0);r[d-1]=1;let root=1;for(let i=0;i<d;i++){for(let j=0;j<d;j++){r[j]=mul(r[j],root);if(j+1<d)r[j]^=r[j+1]}root=mul(root,2)}return r};
+  const rem=(data,dv)=>{const r=dv.map(()=>0);for(const b of data){const f=b^r.shift();r.push(0);dv.forEach((c,i)=>r[i]^=mul(c,f))}return r};
+  const bit=(x,i)=>((x>>>i)&1)!==0;
+  return function(text){
+    const bytes=[...new TextEncoder().encode(text)];let v=1;
+    for(;v<=10;v++){const cap=(Math.floor(raw(v)/8)-ECC[v]*BLK[v])*8;if(4+(v<10?8:16)+bytes.length*8<=cap)break}
+    if(v>10)return null;
+    const dcw=Math.floor(raw(v)/8)-ECC[v]*BLK[v],bb=[];const push=(val,n)=>{for(let i=n-1;i>=0;i--)bb.push((val>>>i)&1)};
+    push(4,4);push(bytes.length,v<10?8:16);bytes.forEach(b=>push(b,8));push(0,Math.min(4,dcw*8-bb.length));while(bb.length%8)bb.push(0);
+    const data=[];for(let i=0;i<bb.length;i+=8)data.push(parseInt(bb.slice(i,i+8).join(''),2));for(let p=0xEC;data.length<dcw;p^=0xEC^0x11)data.push(p);
+    const nb=BLK[v],ec=ECC[v],rc=Math.floor(raw(v)/8),nShort=nb-rc%nb,sLen=Math.floor(rc/nb),dv=divisor(ec),blocks=[];
+    for(let i=0,k=0;i<nb;i++){const len=sLen-ec+(i<nShort?0:1),d=data.slice(k,k+len);k+=len;blocks.push({d,e:rem(d,dv)})}
+    const fin=[];const mx=Math.max(...blocks.map(b=>b.d.length));for(let i=0;i<mx;i++)blocks.forEach(b=>{if(i<b.d.length)fin.push(b.d[i])});for(let i=0;i<ec;i++)blocks.forEach(b=>fin.push(b.e[i]));
+    const n=v*4+17,M=Array.from({length:n},()=>new Array(n).fill(false)),F=Array.from({length:n},()=>new Array(n).fill(false));
+    const set=(x,y,d)=>{M[y][x]=d;F[y][x]=true};
+    for(let i=0;i<n;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+    const finder=(cx,cy)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const x=cx+dx,y=cy+dy,d=Math.max(Math.abs(dx),Math.abs(dy));if(x>=0&&x<n&&y>=0&&y<n)set(x,y,d!==2&&d!==4)}};
+    finder(3,3);finder(n-4,3);finder(3,n-4);
+    if(v>1){const na=Math.floor(v/7)+2,step=Math.ceil((v*4+4)/(na*2-2))*2,pos=[6];for(let i=0,p=n-7;i<na-1;i++,p-=step)pos.splice(1,0,p);
+      pos.forEach((a,i)=>pos.forEach((b,j)=>{if((i===0&&j===0)||(i===0&&j===na-1)||(i===na-1&&j===0))return;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(a+dx,b+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}))}
+    const fmt=mask=>{const d=(0<<3)|mask;let r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=((d<<10)|r)^0x5412;
+      for(let i=0;i<=5;i++)set(8,i,bit(b,i));set(8,7,bit(b,6));set(8,8,bit(b,7));set(7,8,bit(b,8));for(let i=9;i<15;i++)set(14-i,8,bit(b,i));
+      for(let i=0;i<8;i++)set(n-1-i,8,bit(b,i));for(let i=8;i<15;i++)set(8,n-15+i,bit(b,i));set(8,n-8,true)};
+    fmt(0);
+    if(v>=7){let r=v;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const b=(v<<12)|r;for(let i=0;i<18;i++){const a=n-11+i%3,c=Math.floor(i/3);set(a,c,bit(b,i));set(c,a,bit(b,i))}}
+    let i=0;for(let right=n-1;right>=1;right-=2){if(right===6)right=5;for(let vert=0;vert<n;vert++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)===0,y=up?n-1-vert:vert;if(!F[y][x]&&i<fin.length*8){M[y][x]=bit(fin[i>>>3],7-(i&7));i++}}}
+    const MK=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+    const apply=m=>{for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!F[y][x]&&MK[m](x,y))M[y][x]=!M[y][x]};
+    const score=()=>{let s=0,dark=0;for(let y=0;y<n;y++){let rx=1,ry=1;for(let x=0;x<n;x++){if(M[y][x])dark++;if(x>0){if(M[y][x]===M[y][x-1]){rx++;if(rx===5)s+=3;else if(rx>5)s++}else rx=1;if(M[x][y]===M[x-1][y]){ry++;if(ry===5)s+=3;else if(ry>5)s++}else ry=1}
+        if(x<n-1&&y<n-1){const c=M[y][x];if(c===M[y][x+1]&&c===M[y+1][x]&&c===M[y+1][x+1])s+=3}}}
+      return s+Math.floor(Math.abs(dark*20-n*n*10)/(n*n))*10};
+    let best=0,bs=1e9;for(let m=0;m<8;m++){apply(m);fmt(m);const sc=score();if(sc<bs){bs=sc;best=m}apply(m)}
+    apply(best);fmt(best);return M}
+})();
+
 /* ---------- PDF: egen liten generator (A4, Helvetica, WinAnsi) ---------- */
 const PW=595.28,PH=841.89,PM=40;
 const WIN={'‹':139,'›':155,'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153};
@@ -2628,6 +2668,9 @@ class Pdf{
   constructor(title){this.title=title;this.pages=[];this.y=0;this.useLogo=false}
   add(){this.cur=[];this.pages.push(this.cur);this.cl=[];(this.lk=this.lk||[]).push(this.cl);return this}
   link(x,y,w,h,url){this.cl.push({x,y,w,h,url})}
+  qr(x,y,s,url){const M=QRgen(url);if(!M)return;const n=M.length,q=3,m=s/(n+2*q);this.rect(x,y,s,s,[255,255,255]);const o=['0 0 0 rg'];
+    for(let r=0;r<n;r++){let c=0;while(c<n){if(!M[r][c]){c++;continue}let e=c;while(e<n&&M[r][e])e++;const X=x+(q+c)*m,Y=PH-(y+(q+r+1)*m);o.push(`${X.toFixed(2)} ${Y.toFixed(2)} ${((e-c)*m+0.02).toFixed(2)} ${(m+0.02).toFixed(2)} re`);c=e}}
+    o.push('f');this.cur.push(o.join('\n'));this.link(x,y,s,s,url)}
   rgb(c,s){return `${(c[0]/255).toFixed(3)} ${(c[1]/255).toFixed(3)} ${(c[2]/255).toFixed(3)} ${s}`}
   rect(x,y,w,h,c){this.cur.push(`${this.rgb(c,'rg')} ${x.toFixed(2)} ${(PH-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`)}
   line(x1,y1,x2,y2,c,w){this.cur.push(`${this.rgb(c,'RG')} ${w||0.6} w ${x1.toFixed(2)} ${(PH-y1).toFixed(2)} m ${x2.toFixed(2)} ${(PH-y2).toFixed(2)} l S`)}
@@ -2663,12 +2706,12 @@ function pdfNote(doc,t){if(!t)return;const L=doc.wrap(t,10.5,0,PW-2*PM-26),h=L.l
 function pdfTable(doc,cols,rows){/* cols: [label,width,align] */
   const head=()=>{doc.rect(PM,doc.y,PW-2*PM,20,[24,24,24]);let x=PM;cols.forEach(([l,w,a])=>{doc.text(a==='right'?x+w-8:x+8,doc.y+13.5,l,{size:8.5,bold:1,c:[255,255,255],align:a==='right'?'right':undefined});x+=w});doc.y+=20};
   doc.need(46);head();
-  rows.forEach((r,ri)=>{const subs=r.map(v=>v&&typeof v==='object'?doc.wrap(v.sub||'',8,0,cols[0][1]-16):[]),url=r[0]&&typeof r[0]==='object'?r[0].url:null;r=r.map(v=>v&&typeof v==='object'?v.t:v);
-    const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map((l,i)=>l.length*12.5+subs[i].length*10.5))+9;
+  rows.forEach((r,ri)=>{const subs=r.map(v=>v&&typeof v==='object'&&!v.qr?doc.wrap(v.sub||'',8,0,cols[0][1]-16):[]),url=r[0]&&typeof r[0]==='object'?r[0].url:null;r=r.map(v=>v&&typeof v==='object'&&!v.qr?v.t:v);
+    const qrs=r.map(v=>v&&typeof v==='object'&&v.qr?v.qr:null);r=r.map(v=>v&&typeof v==='object'&&v.qr?'':v);const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map((l,i)=>l.length*12.5+subs[i].length*10.5),qrs.some(Boolean)?54:0)+9;
     if(doc.y+h>PH-52){doc.add();doc.header(false);head()}
-    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);if(url)doc.link(PM,doc.y,cols[0][1],h,url);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l+(i===0&&url&&k===L.length-1?'  ›':''),{size:9.5,bold:i===0,c:i===0?(url?GREEN:INK):[60,64,58],align:a==='right'?'right':undefined}));subs[i].forEach((l,k)=>doc.text(x+8,doc.y+14+L.length*12.5+k*10.5,l,{size:8,c:MUT}));x+=w});doc.y+=h});
+    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);if(url)doc.link(PM,doc.y,cols[0][1],h,url);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l+(i===0&&url&&k===L.length-1?'  ›':''),{size:9.5,bold:i===0,c:i===0?(url?GREEN:INK):[60,64,58],align:a==='right'?'right':undefined}));subs[i].forEach((l,k)=>doc.text(x+8,doc.y+14+L.length*12.5+k*10.5,l,{size:8,c:MUT}));if(qrs[i])doc.qr(x+w-58,doc.y+4.5,54,qrs[i]);x+=w});doc.y+=h});
   doc.line(PM,doc.y,PW-PM,doc.y,[200,205,195],0.6);doc.y+=14}
-function pdfH(doc,t,right){doc.need(92);doc.rect(PM,doc.y+2,4,18,[182,247,0]);doc.text(PM+12,doc.y+16,t,{size:15,bold:1,c:INK});if(right)doc.text(PW-PM,doc.y+16,right,{size:9.5,c:MUT,align:'right'});doc.y+=30}
+function pdfH(doc,t,right){doc.need(120);doc.rect(PM,doc.y+2,4,18,[182,247,0]);doc.text(PM+12,doc.y+16,t,{size:15,bold:1,c:INK});if(right)doc.text(PW-PM,doc.y+16,right,{size:9.5,c:MUT,align:'right'});doc.y+=30}
 const sub=(who,from)=>[who?'För '+who:'',from?'Från '+from:'',new Date().toLocaleDateString('sv-SE',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · ');
 const exUrl=id=>location.origin+location.pathname+'#ovn-'+encodeURIComponent(id);
 const restOf=ex=>{const e=EX(ex);if(e.t==='c'||e.t==='sp')return '';if(e.t==='t')return '60 s';if(e.t==='bw')return '60 s';return ['Ben','Rygg','Bröst','Helkropp'].includes(e.g)?'2–3 min':'60–90 s'};
@@ -2683,11 +2726,11 @@ function pdfTraining(title,days,note,who,from){
     pdfH(doc,d.n||('Pass '+(i+1)),`${its.length} ${its.length===1?'övning':'övningar'} · ${setsOf(d)} set · ca ${minOf(d)} min`);
     const line=[d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'',groups.slice(0,4).join(', ')].filter(Boolean).join(' · ');
     if(line){doc.need(18);doc.text(PM+12,doc.y+4,line,{size:11,bold:1,c:GREEN});doc.y+=16}
-    if(its.length)pdfTable(doc,[['Övning',255],['Set × reps',95,'right'],['Vikt',70,'right'],['Vila',95,'right']],its.map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';
-      return [{t:e.n,sub:tip,url:exUrl(it.ex)},num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'Egen',restOf(it.ex)]}))});
+    if(its.length)pdfTable(doc,[['Övning',220],['Set × reps',85,'right'],['Vikt',62,'right'],['Vila',78,'right'],['Visa',70,'right']],its.map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';
+      return [{t:e.n,sub:tip,url:exUrl(it.ex)},num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'Egen',restOf(it.ex),{qr:exUrl(it.ex)}]}))});
   doc.need(40);doc.rect(PM,doc.y,PW-2*PM,30,DARK);doc.text(PM+12,doc.y+19,'Hela veckan',{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,doc.y+19,`${days.length} pass · ${nEx} övningar · ${nSet} set`,{size:9.5,c:[255,255,255],align:'right'});doc.y+=46;
   pdfH(doc,'Tips och regler');
-  ['Tryck på en grön övning så öppnas den i appen med 3D-visning och fler tips.','Värm upp 5–10 minuter innan första övningen.','Vikt "Egen" betyder att du väljer en vikt där de sista repsen känns tunga men tekniken håller.','Klarar du alla reps i alla set: öka vikten lite nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:10,c:[50,54,48],maxw:PW-2*PM-10}));
+  ['Skanna QR-koden med mobilkameran, eller tryck på en grön övning, så öppnas övningen i appen med 3D-visning och fler tips.','Värm upp 5–10 minuter innan första övningen.','Vikt "Egen" betyder att du väljer en vikt där de sista repsen känns tunga men tekniken håller.','Klarar du alla reps i alla set: öka vikten lite nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:10,c:[50,54,48],maxw:PW-2*PM-10}));
   doc.y+=6;doc.para(PM,'Känns något fel eller gör ont: sluta med övningen och hör av dig, så anpassar vi programmet.',{size:8.5,c:MUT});
   return doc}
 function pdfDiet(p,who){const d=p.data||{},doc=new Pdf(p.title||'Kostplan').add();doc.header(true,sub(who,p.coach_name));
