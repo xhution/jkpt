@@ -2618,7 +2618,7 @@ async function ptDiary(cid){const u=await sb.from('user_state').select('data').e
 
 /* ---------- PDF: egen liten generator (A4, Helvetica, WinAnsi) ---------- */
 const PW=595.28,PH=841.89,PM=40;
-const WIN={'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153};
+const WIN={'‹':139,'›':155,'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153};
 const pdfStr=t=>{let o='';for(const ch of String(t==null?'':t)){let c=ch.codePointAt(0);if(WIN[ch])c=WIN[ch];else if(c>255||(c>126&&c<160))continue;
   if(c===40||c===41||c===92)o+='\\'+ch;else if(c<32)o+=' ';else if(c>126)o+='\\'+c.toString(8).padStart(3,'0');else o+=ch}return o};
 let PDFLOGO=null;
