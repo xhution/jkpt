@@ -248,6 +248,8 @@ body.locked #app{visibility:hidden}
 .rtag{font:700 11px Barlow,sans-serif;border-radius:6px;padding:1px 6px;vertical-align:2px;white-space:nowrap;margin-left:auto}
 .rtag.admin{background:var(--acc);color:var(--on-acc)}
 .rtag.coach{background:#fff;color:#111}
+.rtag.leader{background:#3d8bff;color:#fff}
+.tabs[hidden],.tabs button[hidden]{display:none}
 .rtag.client{background:var(--line);color:var(--ink)}
 .wt .rtag{margin-left:4px}
 .urow{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:8px;align-items:center;border-top:1px solid var(--line)}
@@ -732,11 +734,11 @@ window.addEventListener('online',()=>flush());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME){flush().then(()=>teamPull())}});
 setInterval(()=>{if(document.visibilityState==='visible'&&ME&&TID&&(tab==='lag'||tab==='hist'))teamPull()},45000);
 /* konto */
-const ROLE={admin:'Admin',coach:'Tränare',client:'Klient'};
+const ROLE={admin:'Admin',coach:'PT',leader:'Lagledare',client:'Klient'};
 const APPURL=()=>location.origin+location.pathname;
 async function acctSheet(){
   if(!ME)return;const p=PROF||{},adm=p.role==='admin';
-  openSheet('Konto',`<div class="stack"><div class="signed"><span class="av on">${esc((dispName()[0]||'?').toUpperCase())}</span><span><b>Inloggad som ${esc(dispName())}</b><br><span class="mut sm">${esc(ME.email||'')}</span></span><span class="rtag ${esc(p.role||'client')}">${ROLE[p.role]||'Klient'}</span></div>${adm?'<p class="mut sm" style="margin:0">Du är admin, den högsta behörigheten. Du kan bjuda in personer, ändra roller och se alla klienters träning.</p>':''}${(p.role==='admin'||p.role==='coach')?'<button class="btn pri" data-act="ptopen2">Mina klienter: program, kost och pass</button>':''}<label class="pf"><span>Namn</span><input id="accn" value="${esc(p.name||'')}"></label><p class="mut sm" style="margin:0">${SYNC[syncK]||''}</p><button class="btn" data-act="logout">Logga ut</button></div>${adm?`<h3 style="margin:22px 0 6px">Bjud in en person</h3><div class="card stack" style="padding:12px"><label class="pf"><span>Behörighet</span><select id="invr"><option value="client">Klient</option><option value="coach">Tränare</option><option value="admin">Admin</option></select></label><input id="invn" placeholder="Namn, t.ex. Anna (valfritt)" aria-label="Namn"><button class="btn pri" data-act="invnew">Skapa inbjudan</button><div id="invout"></div><p class="mut sm" style="margin:0"><b>Klient:</b> sin egen träning. <b>Tränare:</b> kan även skapa och dela lag. <b>Admin:</b> allt, även användare och roller.</p></div><h3 style="margin:22px 0 6px">Väntande inbjudningar</h3><div id="invlist"><p class="mut">Laddar…</p></div><h3 style="margin:22px 0 6px">Användare</h3><div id="ulist"><p class="mut">Laddar…</p></div>`:''}`);
+  openSheet('Konto',`<div class="stack"><div class="signed"><span class="av on">${esc((dispName()[0]||'?').toUpperCase())}</span><span><b>Inloggad som ${esc(dispName())}</b><br><span class="mut sm">${esc(ME.email||'')}</span></span><span class="rtag ${esc(p.role||'client')}">${ROLE[p.role]||'Klient'}</span></div>${adm?'<p class="mut sm" style="margin:0">Du är admin, den högsta behörigheten. Du kan bjuda in personer, ändra roller och se alla klienters träning.</p>':''}${(p.role==='admin'||p.role==='coach')?'<button class="btn pri" data-act="ptopen2">Mina klienter: program, kost och pass</button>':''}<label class="pf"><span>Namn</span><input id="accn" value="${esc(p.name||'')}"></label><p class="mut sm" style="margin:0">${SYNC[syncK]||''}</p><button class="btn" data-act="logout">Logga ut</button></div>${adm?`<h3 style="margin:22px 0 6px">Bjud in en person</h3><div class="card stack" style="padding:12px"><label class="pf"><span>Behörighet</span><select id="invr"><option value="client">Klient</option><option value="coach">PT</option><option value="leader">Lagledare</option><option value="admin">Admin</option></select></label><input id="invn" placeholder="Namn, t.ex. Anna (valfritt)" aria-label="Namn"><button class="btn pri" data-act="invnew">Skapa inbjudan</button><div id="invout"></div><p class="mut sm" style="margin:0"><b>Klient:</b> egen träning, kost och det PT:n skickar. <b>PT:</b> gym- och kostdelen och Mina klienter. <b>Lagledare:</b> bara lagdelen och kan skapa lag. <b>Admin:</b> allt, även användare och roller.</p></div><h3 style="margin:22px 0 6px">Väntande inbjudningar</h3><div id="invlist"><p class="mut">Laddar…</p></div><h3 style="margin:22px 0 6px">Användare</h3><div id="ulist"><p class="mut">Laddar…</p></div>`:''}`);
   if(adm){loadUsers();loadInvites()}
 }
 async function loadUsers(){const r=await sb.rpc('admin_clients');const el=$('#ulist');if(!el)return;if(r.error){el.innerHTML='<p class="mut">Kunde inte hämta användare. Har du kört databaskod del 2?</p>';return}
@@ -750,7 +752,7 @@ document.addEventListener('change',async e=>{if(e.target.dataset&&e.target.datas
  if(e.target.id==='accn'&&sb&&ME){const n=e.target.value.trim();const r=await sb.from('profiles').update({name:n}).eq('id',ME.id);if(!r.error){PROF.name=n;lsSet(UK('prof'),PROF);showWho();toast('Namnet är sparat')}}});
 /* lag i molnet */
 function noTeamView(){
-  const adm=PROF&&(PROF.role==='admin'||PROF.role==='coach'),lg=S._legacyTeam;
+  const adm=PROF&&(PROF.role==='admin'||PROF.role==='leader'),lg=S._legacyTeam;
   return `<div class="card nextc" style="margin-top:6px"><h2 style="margin:0 0 6px">Gå med i ett lag</h2><p class="mut" style="margin:0 0 12px">Skriv lagkoden du fått av lagets ansvarige tränare.</p><div class="row nowrap"><input id="jcode" placeholder="T.ex. A1B2C3" autocapitalize="characters" autocomplete="off" aria-label="Lagkod"><button class="btn pri" data-act="tjoin">Gå med</button></div></div>
 ${adm?`<div class="card" style="margin-top:12px"><h2 style="margin:0 0 6px">Skapa ett lag</h2><p class="mut" style="margin:0 0 12px">${lg?'Ditt lag från den här telefonen, med spelare och planerade pass, flyttas med.':'Du blir lagets ägare och kan bjuda in andra tränare med en kod.'}</p><div class="row nowrap"><input id="tnew" value="${esc(lg?lg.name:'BSK F2019')}" aria-label="Lagets namn"><button class="btn pri" data-act="tcreate">Skapa</button></div></div>`:''}`;
 }
@@ -2140,8 +2142,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jcode
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tpn'){e.preventDefault();TACT.tpadd()}});
 const TITLES={kost:'Kost',pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
 const VIEWS={kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
+const ALLTABS=['idag','schema','kost','stat','hist','ovn','lag'];
+function tabsFor(){const r=(PROF&&PROF.role)||'client';if(r==='admin')return ALLTABS;if(r==='leader')return ['lag'];
+  const t=['idag','schema','kost','stat','hist','ovn'];if(TID)t.push('lag');return t}
+function applyTabs(){const al=tabsFor(),nav=document.querySelector('.tabs');if(!nav)return;let n=0;
+  nav.querySelectorAll('[data-t]').forEach(b=>{const on=al.includes(b.dataset.t);b.hidden=!on;if(on)n++});
+  nav.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;nav.hidden=n<=1;document.body.classList.toggle('notabs',n<=1)}
 function render(){
   if(!VIEWS[tab])tab='idag';
+  {const al=tabsFor();const extra=(tab==='pt'&&isCoach())||(tab==='kost'&&al.includes('kost'));if(!al.includes(tab)&&!extra)tab=al[0]}
+  applyTabs();
   ro.disconnect();
   $('#ttl').textContent=tab==='idag'&&S.active?'Träning':TITLES[tab];
   $('#main').innerHTML=VIEWS[tab]();
