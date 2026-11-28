@@ -2656,22 +2656,35 @@ function pdfNote(doc,t){if(!t)return;const L=doc.wrap(t,10.5,0,PW-2*PM-26),h=L.l
 function pdfTable(doc,cols,rows){/* cols: [label,width,align] */
   const head=()=>{doc.rect(PM,doc.y,PW-2*PM,20,[24,24,24]);let x=PM;cols.forEach(([l,w,a])=>{doc.text(a==='right'?x+w-8:x+8,doc.y+13.5,l,{size:8.5,bold:1,c:[255,255,255],align:a==='right'?'right':undefined});x+=w});doc.y+=20};
   doc.need(46);head();
-  rows.forEach((r,ri)=>{const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map(l=>l.length))*12.5+9;
+  rows.forEach((r,ri)=>{const subs=r.map(v=>v&&typeof v==='object'?doc.wrap(v.sub||'',8,0,cols[0][1]-16):[]);r=r.map(v=>v&&typeof v==='object'?v.t:v);
+    const wr=r.map((v,i)=>doc.wrap(v,9.5,i===0,cols[i][1]-16));const h=Math.max(...wr.map((l,i)=>l.length*12.5+subs[i].length*10.5))+9;
     if(doc.y+h>PH-52){doc.add();doc.header(false);head()}
-    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l,{size:9.5,bold:i===0,c:i===0?INK:[60,64,58],align:a==='right'?'right':undefined}));x+=w});doc.y+=h});
+    if(ri%2)doc.rect(PM,doc.y,PW-2*PM,h,ZEB);let x=PM;wr.forEach((L,i)=>{const [,w,a]=cols[i];L.forEach((l,k)=>doc.text(a==='right'?x+w-8:x+8,doc.y+14+k*12.5,l,{size:9.5,bold:i===0,c:i===0?INK:[60,64,58],align:a==='right'?'right':undefined}));subs[i].forEach((l,k)=>doc.text(x+8,doc.y+14+L.length*12.5+k*10.5,l,{size:8,c:MUT}));x+=w});doc.y+=h});
   doc.line(PM,doc.y,PW-PM,doc.y,[200,205,195],0.6);doc.y+=14}
 function pdfH(doc,t,right){doc.need(92);doc.rect(PM,doc.y+2,4,18,[182,247,0]);doc.text(PM+12,doc.y+16,t,{size:15,bold:1,c:INK});if(right)doc.text(PW-PM,doc.y+16,right,{size:9.5,c:MUT,align:'right'});doc.y+=30}
 const sub=(who,from)=>[who?'För '+who:'',from?'Från '+from:'',new Date().toLocaleDateString('sv-SE',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · ');
+const restOf=ex=>{const e=EX(ex);if(e.t==='c'||e.t==='sp')return '';if(e.t==='t')return '60 s';if(e.t==='bw')return '60 s';return ['Ben','Rygg','Bröst','Helkropp'].includes(e.g)?'2–3 min':'60–90 s'};
+function pdfKpis(doc,k){if(!k.length)return;const g=8,w=(PW-2*PM-g*(k.length-1))/k.length;k.forEach(([v,l],i)=>{const x=PM+i*(w+g);doc.rect(x,doc.y,w,58,DARK);doc.text(x+12,doc.y+30,String(v),{size:20,bold:1,c:[182,247,0]});doc.text(x+12,doc.y+47,l,{size:8.5,c:[230,233,226]})});doc.y+=74}
 function pdfTraining(title,days,note,who,from){
-  const doc=new Pdf(title).add();doc.header(true,sub(who,from));pdfNote(doc,note);
-  days.forEach((d,i)=>{pdfH(doc,d.n||('Pass '+(i+1)),d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'');
-    pdfTable(doc,[['Övning',178],['Set',40,'right'],['Reps',58,'right'],['Vikt',52,'right'],['Tänk på',187]],(d.items||[]).map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';return [e.n,String(it.s||''),String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'',tip]}))});
-  doc.need(70);doc.text(PM,doc.y+4,'Så kör du programmet',{size:11,bold:1,c:INK});doc.y+=14;
-  ['Värm upp 5–10 minuter innan första övningen.','Vila 1–3 minuter mellan seten i basövningarna och 1 minut i övriga.','Klarar du alla reps i alla set med bra teknik: öka vikten nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:9.5,c:[60,64,58]}));
+  const doc=new Pdf(title).add();doc.header(true,sub(who,from));
+  const setsOf=d=>(d.items||[]).reduce((a,it)=>a+(num(it.s)||0),0),minOf=d=>Math.round((10+setsOf(d)*2.6)/5)*5;
+  const nEx=days.reduce((a,d)=>a+(d.items||[]).length,0),nSet=days.reduce((a,d)=>a+setsOf(d),0);
+  pdfKpis(doc,[[days.length,'pass per vecka'],[nEx,'övningar'],[nSet,'set per vecka'],[days.length?Math.round(days.reduce((a,d)=>a+minOf(d),0)/days.length):0,'min per pass']]);
+  pdfNote(doc,note);
+  days.forEach((d,i)=>{const its=d.items||[],groups=[...new Set(its.map(it=>EX(it.ex).g).filter(g=>g&&g!=='Sport'))];
+    pdfH(doc,d.n||('Pass '+(i+1)),`${its.length} ${its.length===1?'övning':'övningar'} · ${setsOf(d)} set · ca ${minOf(d)} min`);
+    const line=[d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'',groups.slice(0,4).join(', ')].filter(Boolean).join(' · ');
+    if(line){doc.need(18);doc.text(PM+12,doc.y+4,line,{size:11,bold:1,c:GREEN});doc.y+=16}
+    if(its.length)pdfTable(doc,[['Övning',255],['Set × reps',95,'right'],['Vikt',70,'right'],['Vila',95,'right']],its.map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';
+      return [{t:e.n,sub:tip},num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'Egen',restOf(it.ex)]}))});
+  doc.need(40);doc.rect(PM,doc.y,PW-2*PM,30,DARK);doc.text(PM+12,doc.y+19,'Hela veckan',{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,doc.y+19,`${days.length} pass · ${nEx} övningar · ${nSet} set`,{size:9.5,c:[255,255,255],align:'right'});doc.y+=46;
+  pdfH(doc,'Tips och regler');
+  ['Värm upp 5–10 minuter innan första övningen.','Vikt "Egen" betyder att du väljer en vikt där de sista repsen känns tunga men tekniken håller.','Klarar du alla reps i alla set: öka vikten lite nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:10,c:[50,54,48],maxw:PW-2*PM-10}));
+  doc.y+=6;doc.para(PM,'Känns något fel eller gör ont: sluta med övningen och hör av dig, så anpassar vi programmet.',{size:8.5,c:MUT});
   return doc}
 function pdfDiet(p,who){const d=p.data||{},doc=new Pdf(p.title||'Kostplan').add();doc.header(true,sub(who,p.coach_name));
   const k=[[d.kcal,'kcal per dag'],[d.prot,'g protein'],[d.kolh,'g kolhydrater'],[d.fett,'g fett'],[d.water,'liter vatten']].filter(x=>num(x[0]));
-  if(k.length){const g=8,w=(PW-2*PM-g*(k.length-1))/k.length;k.forEach(([v,l],i)=>{const x=PM+i*(w+g);doc.rect(x,doc.y,w,58,DARK);doc.text(x+12,doc.y+30,String(v),{size:20,bold:1,c:[182,247,0]});doc.text(x+12,doc.y+47,l,{size:8.5,c:[230,233,226]})});doc.y+=74}
+  pdfKpis(doc,k);
   pdfNote(doc,d.note);let tot={kcal:0,p:0,c:0,f:0};
   (d.meals||[]).filter(m=>(m.items||[]).length||(m.t||'').trim()).forEach(m=>{const n=nut(m.items||[]);tot.kcal+=n.kcal;tot.p+=n.p;tot.c+=n.c;tot.f+=n.f;
     pdfH(doc,m.n,(m.items||[]).length?`${r0(n.kcal)} kcal · ${r0(n.p)} g protein`:'');if(m.dish){doc.need(18);doc.text(PM+12,doc.y+4,m.dish,{size:11,bold:1,c:GREEN});doc.y+=16}
