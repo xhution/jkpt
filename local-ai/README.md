@@ -9,6 +9,7 @@
 - Utkast normaliseras på serversidan så statusen aldrig kan ändras av modellen.
 - Nya kost- och träningsutkast använder ett enkelt tab-separerat `XHU_DRAFT_V2`-format som är stabilare för lokala modeller än fri JSON. Äldre JSON-utkast stöds fortfarande.
 - För PT/admin kan den valda klientens tillåtna profil-, vikt-, mått-, kost-, tränings- och plandata skickas till modellen. Klientvalet och samtalshistoriken hålls separerade per klient i webbläsaren.
+- AI-vyn och API-anropen kräver PT/admin-kontext och en vald klient. Klienter kan inte öppna AI-assistenten; modellen skriver endast beslutsunderlag till Joachim.
 
 Agentmallen i `agents/personal-trainer.md` installeras endast om agenten inte redan finns. En befintlig lokalt anpassad agent skrivs alltså inte över.
 

@@ -12,13 +12,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-HOST, PORT, VERSION = "127.0.0.1", 4178, "1.1.0"
+HOST, PORT, VERSION = "127.0.0.1", 4178, "1.2.0"
 LOCAL_DIR = Path(__file__).resolve().parent
 REPO_DIR = LOCAL_DIR.parent
 APP_DIR = REPO_DIR / "app"
 AGENT = "personal-trainer"
 LOCAL_MODEL = os.environ.get("XHU_PT_MODEL", "ollama/gemma4:12b")
 STATUS = "Väntar på Joachims godkännande"
+COACH_CONTEXT = "Ja, skriv underlaget till Joachim"
 MAX_BODY = 64 * 1024
 ALLOWED_PROFILE_FIELDS = {
     "ageGroup", "sex", "height", "experience", "goal", "bodyWeight", "schedule", "equipment",
@@ -41,6 +42,8 @@ def validate_payload(raw: Any) -> dict[str, Any]:
     source_profile = raw.get("profile") if isinstance(raw.get("profile"), dict) else {}
     profile = {key: str(value).strip()[:2000] for key, value in source_profile.items()
                if key in ALLOWED_PROFILE_FIELDS and value is not None and str(value).strip()}
+    if profile.get("requestedByCoach") != COACH_CONTEXT:
+        raise ValueError("AI-assistenten är endast tillgänglig för PT/admin och kräver vald klient.")
     history = []
     source_history = raw.get("history") if isinstance(raw.get("history"), list) else []
     for item in source_history[-8:]:
@@ -63,7 +66,8 @@ def build_prompt(data: dict[str, Any]) -> str:
     )
     if data["mode"] == "chat":
         return common + (
-            "Svara klienten på svenska enligt agentens ton- och säkerhetsregler. "
+            "Svara Joachim på svenska som hans interna PT-assistent. Analysera den valda klientens data "
+            "och ge Joachim ett beslutsunderlag; skriv inte direkt till klienten. "
             "Skriv högst 8 korta meningar och undvik rubriker och långa listor. "
             "Vid en säkerhetsrisk ska avböjandet och rätt hänvisning finnas i de första 4 meningarna."
         )
