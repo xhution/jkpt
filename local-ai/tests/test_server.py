@@ -42,6 +42,10 @@ class PayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(PermissionError, "inte PT-behörighet"):
             server.authorize_request("Bearer " + "b" * 40, {"clientId": "client-1"})
 
+    def test_missing_online_session_is_an_auth_error(self):
+        with self.assertRaises(server.AuthError):
+            server.authorize_request("", {"clientId": "client-1"})
+
     def test_rejects_short_large_and_unknown_mode(self):
         with self.assertRaises(ValueError):
             server.validate_payload({"message": "x"})

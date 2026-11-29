@@ -744,11 +744,13 @@ function showAuth(mode,msg){authMode=mode||'login';const a=$('#auth');a.hidden=f
   $('#amsg').textContent=msg||'';}
 function hideAuth(){authExpired=false;$('#auth').hidden=true;document.body.classList.remove('locked')}
 function requireLogin(){authExpired=true;showAuth('login','Din inloggning har gått ut. Logga in igen så kommer du tillbaka till samma klient och AI-utkast.')}
+async function refreshAccessToken(){let fresh;try{fresh=await sb.auth.refreshSession()}catch(e){}const session=fresh&&fresh.data&&fresh.data.session;if(session&&session.access_token)return session.access_token;requireLogin();const e=new Error('Din inloggning har gått ut. Logga in i rutan som öppnades och försök sedan igen.');e.code='AUTH_REQUIRED';throw e}
 async function accessToken(){if(!sb||!sb.auth){const e=new Error('Inloggningen kunde inte kontrolleras. Ladda om appen.');e.code='AUTH_REQUIRED';throw e}let r;
   try{r=await sb.auth.getSession()}catch(e){throw new Error('Kunde inte kontrollera inloggningen. Kontrollera internetanslutningen.')}
   let session=r&&r.data&&r.data.session,soon=session&&session.expires_at&&session.expires_at*1000<Date.now()+60000;
-  if(!session||soon){let fresh;try{fresh=await sb.auth.refreshSession()}catch(e){}if(fresh&&fresh.data&&fresh.data.session)session=fresh.data.session;else if(!session||soon){requireLogin();const e=new Error('Din inloggning har gått ut. Logga in i rutan som öppnades och försök sedan igen.');e.code='AUTH_REQUIRED';throw e}}
+  if(!session||soon)return refreshAccessToken();
   if(!session.access_token){requireLogin();const e=new Error('Din inloggning har gått ut. Logga in igen.');e.code='AUTH_REQUIRED';throw e}return session.access_token}
+async function aiFetch(url,options,token){let r=await fetch(url,options);if(r.status!==401)return {response:r,token};token=await refreshAccessToken();const headers={...(options.headers||{}),Authorization:`Bearer ${token}`};r=await fetch(url,{...options,headers});if(r.status===401){requireLogin();const e=new Error('Din inloggning har gått ut. Logga in i rutan som öppnades och försök sedan igen.');e.code='AUTH_REQUIRED';throw e}return {response:r,token}}
 $('#aform').addEventListener('submit',async e=>{e.preventDefault();const m=$('#amsg'),btn=$('#aform button[type=submit]');m.textContent='';btn.disabled=true;
   try{
     if(!sb)throw new Error('Kan inte nå servern. Kontrollera nätet och ladda om.');
@@ -2273,9 +2275,8 @@ async function aiAfter(){
 }
 async function aiSend(mode){if(!isCoach()){toast('AI-assistenten är endast för PT/admin');return}if(!AICTX.data){toast('Välj en klient och vänta tills underlaget är laddat');return}const q=$('#aiq'),message=(q&&q.value||'').trim();if(message.length<3){toast('Skriv en fråga först');return}aiAskNotifyPermission();const history=(AI.messages||[]).slice(-8);AI.messages.push({role:'user',content:message});AI.busy=true;AI.draft=null;AI.approved={};aiWorkStarted=Date.now();aiSave();render();aiWorkStart();
   let jobStarted=false;try{
-    const token=await accessToken();
-    const headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`},jobBase=aiBase();
-    const r=await fetch(jobBase+'/api/coach/jobs',{method:'POST',headers,body:JSON.stringify({message,mode,profile:aiProfile(),history})});const started=await r.json();if(!r.ok||!started.jobId)throw new Error(started.error||`HTTP ${r.status}`);jobStarted=true;
+    let token=await accessToken();
+    let headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`};const jobBase=aiBase(),request=await aiFetch(jobBase+'/api/coach/jobs',{method:'POST',headers,body:JSON.stringify({message,mode,profile:aiProfile(),history})},token),r=request.response;token=request.token;headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`};const started=await r.json();if(!r.ok||!started.jobId)throw new Error(started.error||`HTTP ${r.status}`);jobStarted=true;
     let out=null,lastPollError=null;
     for(let attempt=0;attempt<180&&!out;attempt++){
       await new Promise(ok=>setTimeout(ok,2000));

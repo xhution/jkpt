@@ -32,7 +32,7 @@ function testQuery(table){
   return q;
 }
 window.TEST_REFRESH_CALLS=0;
-sb={auth:{getSession:async()=>({data:{session:null}}),refreshSession:async()=>{window.TEST_REFRESH_CALLS++;return {data:{session:{access_token:'refreshed-access-token',expires_at:Math.floor(Date.now()/1000)+3600}},error:null}}},rpc:async name=>({data:name==='pt_clients'?TEST_CLIENTS:[],error:null}),from:testQuery};
+sb={auth:{getSession:async()=>({data:{session:{access_token:'revoked-access-token',expires_at:Math.floor(Date.now()/1000)+3600}}}),refreshSession:async()=>{window.TEST_REFRESH_CALLS++;return {data:{session:{access_token:'refreshed-access-token',expires_at:Math.floor(Date.now()/1000)+3600}},error:null}}},rpc:async name=>({data:name==='pt_clients'?TEST_CLIENTS:[],error:null}),from:testQuery};
 const auth=document.querySelector('#auth');if(auth)auth.hidden=true;document.body.classList.remove('locked');
 render();setSync('ok');
 `;
@@ -47,7 +47,7 @@ let browser;
   });
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   const consoleErrors = [], pageErrors = [];
-  let posted, postedAuthorization;
+  let posted, postedAuthorization, jobStarts=0;
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("pageerror", error => pageErrors.push(String(error)));
   await page.route("http://127.0.0.1:4178/admin-test", route => route.fulfill({ status: 200, contentType: "text/html", body: html }));
@@ -62,6 +62,11 @@ let browser;
   await page.route("**/api/coach/jobs", async route => {
     posted = JSON.parse(route.request().postData());
     postedAuthorization = route.request().headers().authorization;
+    jobStarts++;
+    if (jobStarts === 1) {
+      await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Din inloggning har gått ut." }) });
+      return;
+    }
     await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ status: "running", jobId: "a".repeat(32) }) });
   });
   await page.route("**/api/coach/jobs/*", route => route.fulfill({
@@ -102,6 +107,7 @@ let browser;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: path.join(results, "jkpt-ai-admin-client-mobile.png"), fullPage: true });
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const unexpectedConsoleErrors = consoleErrors.filter(message => !message.includes('401 (Unauthorized)'));
   const result = {
     clientName: annaProfile && annaProfile.clientName,
     clientId: annaProfile && annaProfile.clientId,
@@ -110,14 +116,15 @@ let browser;
     height: annaProfile && annaProfile.height,
     weightHistory: annaProfile && annaProfile.bodyWeightHistory,
     requestedByCoach: annaProfile && annaProfile.requestedByCoach,
+    retriedRejectedSession: jobStarts === 2,
     refreshedSession: await page.evaluate(() => window.TEST_REFRESH_CALLS === 1),
     refreshedAuthorization: postedAuthorization === 'Bearer refreshed-access-token',
     approvedTraining: !!(newTraining && newTraining.active && newTraining.data.days[0].items[0].ex === 'squat'),
     approvedDiet: !!(newDiet && newDiet.active && newDiet.data.kcal === '2200' && newDiet.data.meals[0].t.includes('Gröt och kvarg')),
     archivedPrevious: annaPrograms.filter(p => ['p1','p2'].includes(p.id)).every(p => p.active === false), approvalMobileOverflow,
-    workVisible, annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, pageErrors,
+    workVisible, annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, unexpectedConsoleErrors, pageErrors,
   };
-  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || !result.refreshedSession || !result.refreshedAuthorization || !result.approvedTraining || !result.approvedDiet || !result.archivedPrevious || approvalMobileOverflow > 1 || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
+  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || !result.retriedRejectedSession || !result.refreshedSession || !result.refreshedAuthorization || !result.approvedTraining || !result.approvedDiet || !result.archivedPrevious || approvalMobileOverflow > 1 || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || unexpectedConsoleErrors.length || pageErrors.length) {
     throw new Error(JSON.stringify(result));
   }
   console.log(JSON.stringify(result));

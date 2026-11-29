@@ -19,7 +19,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-HOST, PORT, VERSION = "127.0.0.1", 4178, "1.4.0"
+HOST, PORT, VERSION = "127.0.0.1", 4178, "1.4.1"
 LOCAL_DIR = Path(__file__).resolve().parent
 REPO_DIR = LOCAL_DIR.parent
 APP_DIR = REPO_DIR / "app"
@@ -41,6 +41,10 @@ ALLOWED_PROFILE_FIELDS = {
     "foodPreferences", "limitations", "trainingLogs", "measurements", "nutritionPlan",
     "clientId", "clientName", "bodyWeightHistory", "nutritionLogs", "requestedByCoach", "missingData",
 }
+
+
+class AuthError(PermissionError):
+    """The supplied Supabase session is missing, expired, or revoked."""
 
 
 def validate_payload(raw: Any) -> dict[str, Any]:
@@ -81,8 +85,10 @@ def _supabase_json(path: str, token: str, method: str = "GET", payload: Any = No
         with urlopen(request, timeout=8) as response:
             return json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
-        if exc.code in {401, 403}:
-            raise PermissionError("Din inloggning har gått ut. Logga in igen i appen.") from exc
+        if exc.code == 401 or (exc.code == 403 and path == "/auth/v1/user"):
+            raise AuthError("Din inloggning har gått ut. Logga in igen i appen.") from exc
+        if exc.code == 403:
+            raise PermissionError("Kontot saknar PT-behörighet för den valda klienten.") from exc
         raise PermissionError("Kunde inte verifiera PT-behörigheten.") from exc
     except (URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise ConnectionError("Kunde inte verifiera inloggningen mot Supabase.") from exc
@@ -90,7 +96,7 @@ def _supabase_json(path: str, token: str, method: str = "GET", payload: Any = No
 
 def authorize_request(authorization: str, profile: dict[str, str]) -> str:
     if not authorization.startswith("Bearer ") or len(authorization) < 32:
-        raise PermissionError("Giltig Supabase-inloggning krävs.")
+        raise AuthError("Giltig Supabase-inloggning krävs.")
     token = authorization[7:].strip()
     user = _supabase_json("/auth/v1/user", token)
     user_id = str(user.get("id", "")) if isinstance(user, dict) else ""
@@ -449,6 +455,8 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError("Ogiltigt AI-jobb.")
                 job = get_job(job_id, self.headers.get("Authorization", ""))
                 self._json(200 if job["status"] != "running" else 202, job)
+            except AuthError as exc:
+                self._json(401, {"error": str(exc)})
             except PermissionError as exc:
                 self._json(403, {"error": str(exc)})
             except ValueError as exc:
@@ -486,6 +494,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(202, {"status": "running", "jobId": job_id})
             else:
                 self._json(200, parse_output(data, run_agent(build_prompt(data))))
+        except AuthError as exc:
+            self._json(401, {"error": str(exc)})
         except PermissionError as exc:
             self._json(403, {"error": str(exc)})
         except ConnectionError as exc:
