@@ -88,7 +88,8 @@ let browser;
   const annaProfile = posted && posted.profile;
   await page.locator('[data-act="aiapproveall"]').click();
   await page.getByRole('button', { name: 'Godkänn allt', exact: true }).click();
-  await page.getByText('✓ Allt är aktiverat').waitFor();
+  await page.locator('#aidraft').waitFor({ state: 'detached' });
+  const approvedDraftRemoved = await page.locator('#aidraft').count() === 0;
   const annaPrograms = await page.evaluate(() => window.TEST_PROGRAMS['anna-1']);
   const newTraining = annaPrograms.find(p => p.kind === 'training' && p.id.startsWith('new-'));
   const newDiet = annaPrograms.find(p => p.kind === 'diet' && p.id.startsWith('new-'));
@@ -121,10 +122,11 @@ let browser;
     refreshedAuthorization: postedAuthorization === 'Bearer refreshed-access-token',
     approvedTraining: !!(newTraining && newTraining.active && newTraining.data.days[0].items[0].ex === 'squat'),
     approvedDiet: !!(newDiet && newDiet.active && newDiet.data.kcal === '2200' && newDiet.data.meals[0].t.includes('Gröt och kvarg')),
+    approvedDraftRemoved,
     archivedPrevious: annaPrograms.filter(p => ['p1','p2'].includes(p.id)).every(p => p.active === false), approvalMobileOverflow,
     workVisible, annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, unexpectedConsoleErrors, pageErrors,
   };
-  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || !result.retriedRejectedSession || !result.refreshedSession || !result.refreshedAuthorization || !result.approvedTraining || !result.approvedDiet || !result.archivedPrevious || approvalMobileOverflow > 1 || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || unexpectedConsoleErrors.length || pageErrors.length) {
+  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || !result.retriedRejectedSession || !result.refreshedSession || !result.refreshedAuthorization || !result.approvedTraining || !result.approvedDiet || !result.approvedDraftRemoved || !result.archivedPrevious || approvalMobileOverflow > 1 || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || unexpectedConsoleErrors.length || pageErrors.length) {
     throw new Error(JSON.stringify(result));
   }
   console.log(JSON.stringify(result));
