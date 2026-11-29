@@ -42,6 +42,16 @@ class PayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(PermissionError, "inte PT-behörighet"):
             server.authorize_request("Bearer " + "b" * 40, {"clientId": "client-1"})
 
+    @patch("server._supabase_json")
+    def test_coach_can_authorize_own_profile_but_client_cannot(self, supabase):
+        server._requests_by_user.clear()
+        supabase.side_effect = [{"id": "coach-1"}, [{"role": "admin"}]]
+        self.assertEqual(server.authorize_request("Bearer " + "c" * 40, {"clientId": "coach-1"}), "coach-1")
+        server._requests_by_user.clear()
+        supabase.side_effect = [{"id": "client-1"}, [{"role": "client"}]]
+        with self.assertRaisesRegex(PermissionError, "Endast PT/admin"):
+            server.authorize_request("Bearer " + "d" * 40, {"clientId": "client-1"})
+
     def test_missing_online_session_is_an_auth_error(self):
         with self.assertRaises(server.AuthError):
             server.authorize_request("", {"clientId": "client-1"})

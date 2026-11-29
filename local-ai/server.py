@@ -108,9 +108,15 @@ def authorize_request(authorization: str, profile: dict[str, str]) -> str:
     client_id = profile.get("clientId", "")
     if not user_id or not client_id:
         raise PermissionError("PT/admin och vald klient krävs.")
-    clients = _supabase_json("/rest/v1/rpc/pt_clients", token, "POST", {})
-    if not isinstance(clients, list) or client_id not in {str(row.get("id", "")) for row in clients if isinstance(row, dict)}:
-        raise PermissionError("Du har inte PT-behörighet för den valda klienten.")
+    if client_id == user_id:
+        profiles = _supabase_json(f"/rest/v1/profiles?select=role&id=eq.{user_id}", token)
+        role = str(profiles[0].get("role", "")) if isinstance(profiles, list) and profiles and isinstance(profiles[0], dict) else ""
+        if role not in {"coach", "admin"}:
+            raise PermissionError("Endast PT/admin kan skapa AI-upplägg för sig själv.")
+    else:
+        clients = _supabase_json("/rest/v1/rpc/pt_clients", token, "POST", {})
+        if not isinstance(clients, list) or client_id not in {str(row.get("id", "")) for row in clients if isinstance(row, dict)}:
+            raise PermissionError("Du har inte PT-behörighet för den valda klienten.")
     now = time.monotonic()
     recent = [stamp for stamp in _requests_by_user.get(user_id, []) if now - stamp < RATE_WINDOW]
     if len(recent) >= RATE_LIMIT:
