@@ -28,6 +28,9 @@ let browser;
           { name: "Knäböj", sets: "3", reps: "6", load: "RIR 2", rest: "2 min", comment: "Kontrollerad teknik" }
         ], cooldown: "Lugn nedvarvning" }],
         progression: "Öka först när alla set klaras med RIR 2.",
+        nutrition: { dailyCalories: "2200 kcal", protein: "130 g", mealStructure: "Fyra måltider",
+          meals: [{ name: "Frukost", suggestion: "Gröt och kvarg", purpose: "Energi till träning" }],
+          hydration: "Vatten regelbundet", adjustments: "Följ vikt och ork i två veckor" },
         safetyNote: "Avbryt vid smärta.",
         joachimReview: "Belastning och placering runt match.",
         questions: [],
@@ -52,6 +55,7 @@ let browser;
   const status = await page.locator("#aidraft .tagc").innerText();
   const title = await page.locator("#aidraft h2").innerText();
   const rows = await page.locator("#aidraft tbody tr").count();
+  const nutrition = await page.locator("#aidraft").getByText("Personligt kostupplägg").count();
   const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const results = path.resolve(__dirname, "..", "..", "test-results");
   fs.mkdirSync(results, { recursive: true });
@@ -62,9 +66,9 @@ let browser;
   await page.locator('[data-act="aiopen"]').first().evaluate(el => el.click());
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await page.screenshot({ path: path.join(results, "jkpt-ai-mobile.png"), fullPage: true });
-  if (response.status() !== 200 || status !== "Väntar på Joachims godkännande" || title !== "Fotbollsstyrka" || rows !== 1 || desktopOverflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
-    throw new Error(JSON.stringify({ http: response.status(), status, title, rows, desktopOverflow, mobileOverflow, consoleErrors, pageErrors, failedRequests }));
+  if (response.status() !== 200 || status !== "Väntar på Joachims godkännande" || title !== "Fotbollsstyrka" || rows !== 1 || nutrition !== 1 || desktopOverflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
+    throw new Error(JSON.stringify({ http: response.status(), status, title, rows, nutrition, desktopOverflow, mobileOverflow, consoleErrors, pageErrors, failedRequests }));
   }
-  console.log(JSON.stringify({ http: response.status(), status, title, rows, desktopOverflow, mobileOverflow, consoleErrors, pageErrors }));
+  console.log(JSON.stringify({ http: response.status(), status, title, rows, nutrition, desktopOverflow, mobileOverflow, consoleErrors, pageErrors }));
   await browser.close(); browser = null;
 })().catch(async error => { console.error(error); if (browser) await browser.close(); process.exitCode = 1; });

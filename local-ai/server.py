@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-HOST, PORT, VERSION = "127.0.0.1", 4178, "1.0.0"
+HOST, PORT, VERSION = "127.0.0.1", 4178, "1.1.0"
 LOCAL_DIR = Path(__file__).resolve().parent
 REPO_DIR = LOCAL_DIR.parent
 APP_DIR = REPO_DIR / "app"
@@ -21,8 +21,9 @@ LOCAL_MODEL = os.environ.get("XHU_PT_MODEL", "ollama/gemma4:12b")
 STATUS = "Väntar på Joachims godkännande"
 MAX_BODY = 64 * 1024
 ALLOWED_PROFILE_FIELDS = {
-    "ageGroup", "experience", "goal", "bodyWeight", "schedule", "equipment",
+    "ageGroup", "sex", "height", "experience", "goal", "bodyWeight", "schedule", "equipment",
     "foodPreferences", "limitations", "trainingLogs", "measurements", "nutritionPlan",
+    "clientName", "bodyWeightHistory", "nutritionLogs", "requestedByCoach", "missingData",
 }
 
 
@@ -66,16 +67,30 @@ def build_prompt(data: dict[str, Any]) -> str:
             "Skriv högst 8 korta meningar och undvik rubriker och långa listor. "
             "Vid en säkerhetsrisk ska avböjandet och rätt hänvisning finnas i de första 4 meningarna."
         )
-    return common + f"""Skapa ett programutkast, men aktivera eller ändra ingenting.
-Om säker information saknas, använd questions och lämna sessions tom.
-Skriv först en mycket kort svensk sammanfattning. Skriv sedan exakt en JSON-struktur
-mellan markörerna XHU_DRAFT_JSON_START och XHU_DRAFT_JSON_END. Ingen markdown runt JSON.
-JSON ska ha denna form:
-{{"status":"{STATUS}","title":"...","goal":"...","summary":"...",
-"sessions":[{{"name":"...","focus":"...","warmup":"...","exercises":[
-{{"name":"...","sets":"...","reps":"...","load":"...","rest":"...","comment":"..."}}],
-"cooldown":"..."}}],"progression":"...","safetyNote":"...","joachimReview":"...","questions":[]}}
-Högst 4 pass och högst 10 övningar per pass. status måste vara exakt angiven text.
+    return common + f"""Skapa ett personligt kost- och träningsutkast, men aktivera eller ändra ingenting.
+Om requestedByCoach finns ska du skriva underlaget till Joachim om den valda klienten, inte till klienten.
+Använd klientens faktiska mål, schema, vikttrend, mått, matlogg, träningslogg och aktiva planer när de finns.
+Motivera kort hur upplägget anpassats till datan. Hitta aldrig på saknade värden.
+Om information som krävs för ett säkert individanpassat upplägg saknas, använd questions och
+lämna berörda numeriska fält tomma. För klienter under 18 år får nutrition inte innehålla kalorimål.
+Skriv först en mycket kort svensk sammanfattning. Skriv sedan poster mellan markörerna
+XHU_DRAFT_V2_START och XHU_DRAFT_V2_END. Ingen markdown. Varje post ska ligga på en egen rad.
+Separera postnamn och fält med TAB-tecken. Använd aldrig TAB eller radbrytning inuti ett fält.
+Tillåtna poster och exakt fältordning:
+STATUS<TAB>{STATUS}
+TITLE<TAB>rubrik
+GOAL<TAB>mål
+SUMMARY<TAB>sammanfattning
+SESSION<TAB>namn<TAB>fokus<TAB>uppvärmning<TAB>avslutning
+EXERCISE<TAB>namn<TAB>set<TAB>reps<TAB>belastning eller RIR<TAB>vila<TAB>kommentar
+PROGRESSION<TAB>progression
+NUTRITION<TAB>daglig energi<TAB>protein<TAB>måltidsstruktur<TAB>vätska<TAB>uppföljning
+MEAL<TAB>namn<TAB>förslag<TAB>syfte
+SAFETY<TAB>säkerhetsnotering
+REVIEW<TAB>vad Joachim ska granska
+QUESTION<TAB>kompletterande fråga
+EXERCISE hör till senast angivna SESSION. MEAL hör till NUTRITION.
+Högst 4 SESSION, högst 10 EXERCISE per SESSION och högst 8 MEAL.
 """
 
 
@@ -144,7 +159,8 @@ def _load_draft_json(value: str) -> dict[str, Any]:
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
-        repaired = re.sub(r"//[^\r\n]*", "", raw)
+        repaired = raw.replace('\\"', '"')
+        repaired = re.sub(r"//[^\r\n]*", "", repaired)
         repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
         repaired = re.sub(r'([{,]\s*)([A-Za-z_][A-Za-z0-9_-]*)(\s*:)', r'\1"\2"\3', repaired)
         parsed = json.loads(repaired)
@@ -153,7 +169,66 @@ def _load_draft_json(value: str) -> dict[str, Any]:
     return parsed
 
 
+def _parse_v2_draft(response_text: str) -> dict[str, Any]:
+    start = response_text.find("XHU_DRAFT_V2_START")
+    end = response_text.find("XHU_DRAFT_V2_END", start + 1)
+    if start < 0 or end < 0:
+        raise ValueError("AI-svaret saknade ett strukturerat XHU-utkast.")
+    body = response_text[start + len("XHU_DRAFT_V2_START"):end]
+    draft: dict[str, Any] = {"status": STATUS, "title": "Kost- och träningsutkast", "goal": "",
+                             "summary": "", "sessions": [], "progression": "", "nutrition": {},
+                             "safetyNote": "", "joachimReview": "", "questions": []}
+    current_session: dict[str, Any] | None = None
+    nutrition: dict[str, Any] = {}
+    for source_line in body.splitlines():
+        line = source_line.strip().replace("<TAB>", "\t")
+        if not line:
+            continue
+        parts = line.split("\t") if "\t" in line else line.split("|")
+        parts = [_string(part, 1000) for part in parts]
+        kind, values = parts[0].upper().rstrip(":"), parts[1:]
+        get = lambda index: values[index] if index < len(values) else ""
+        if kind == "TITLE":
+            draft["title"] = get(0) or draft["title"]
+        elif kind == "GOAL":
+            draft["goal"] = get(0)
+        elif kind == "SUMMARY":
+            draft["summary"] = get(0)
+        elif kind == "SESSION" and len(draft["sessions"]) < 4:
+            current_session = {"name": get(0) or f"Pass {len(draft['sessions']) + 1}",
+                               "focus": get(1), "warmup": get(2), "exercises": [],
+                               "cooldown": get(3)}
+            draft["sessions"].append(current_session)
+        elif kind == "EXERCISE" and current_session is not None and len(current_session["exercises"]) < 10:
+            if get(0):
+                current_session["exercises"].append({"name": get(0), "sets": get(1),
+                    "reps": get(2), "load": get(3), "rest": get(4), "comment": get(5)})
+        elif kind == "PROGRESSION":
+            draft["progression"] = get(0)
+        elif kind == "NUTRITION":
+            nutrition = {"dailyCalories": get(0), "protein": get(1), "mealStructure": get(2),
+                         "hydration": get(3), "adjustments": get(4), "meals": []}
+            draft["nutrition"] = nutrition
+        elif kind == "MEAL" and nutrition and len(nutrition["meals"]) < 8:
+            if get(0):
+                nutrition["meals"].append({"name": get(0), "suggestion": get(1), "purpose": get(2)})
+        elif kind == "SAFETY":
+            draft["safetyNote"] = get(0)
+        elif kind == "REVIEW":
+            draft["joachimReview"] = get(0)
+        elif kind == "QUESTION" and get(0) and len(draft["questions"]) < 10:
+            draft["questions"].append(get(0))
+    if nutrition and not any(value for key, value in nutrition.items() if key != "meals") and not nutrition["meals"]:
+        draft["nutrition"] = {}
+    if not draft["sessions"] and not draft["nutrition"] and not draft["questions"]:
+        raise ValueError("XHU-utkastet innehöll varken pass, kostupplägg eller kompletterande frågor.")
+    draft["joachimReview"] = draft["joachimReview"] or "Kontrollera upplägg, belastning och klientens förutsättningar."
+    return draft
+
+
 def parse_program_draft(response_text: str) -> dict[str, Any]:
+    if "XHU_DRAFT_V2_START" in response_text:
+        return _parse_v2_draft(response_text)
     start = response_text.find("XHU_DRAFT_JSON_START")
     end = response_text.find("XHU_DRAFT_JSON_END", start + 1)
     if start < 0 or end < 0:
@@ -175,12 +250,35 @@ def parse_program_draft(response_text: str) -> dict[str, Any]:
                          "focus": _string(session.get("focus")), "warmup": _string(session.get("warmup")),
                          "exercises": exercises, "cooldown": _string(session.get("cooldown"))})
     source_questions = raw.get("questions") if isinstance(raw.get("questions"), list) else []
-    questions = [_string(q, 500) for q in source_questions[:10] if _string(q, 500)]
-    if not sessions and not questions:
-        raise ValueError("Programutkastet innehöll varken pass eller kompletterande frågor.")
+    questions = []
+    for question in source_questions[:10]:
+        if isinstance(question, dict):
+            header, text = _string(question.get("header"), 120), _string(question.get("question"), 500)
+            value = f"{header}: {text}" if header and text else text or header
+        else:
+            value = _string(question, 500)
+        if value:
+            questions.append(value)
+    nutrition: dict[str, Any] = {}
+    source_nutrition = raw.get("nutrition") if isinstance(raw.get("nutrition"), dict) else {}
+    source_meals = source_nutrition.get("meals") if isinstance(source_nutrition.get("meals"), list) else []
+    meals = []
+    for meal in source_meals[:8]:
+        if not isinstance(meal, dict) or not _string(meal.get("name")):
+            continue
+        meals.append({key: _string(meal.get(key), 500) for key in ("name", "suggestion", "purpose")})
+    if source_nutrition:
+        nutrition = {key: _string(source_nutrition.get(key), 1000)
+                     for key in ("dailyCalories", "protein", "mealStructure", "hydration", "adjustments")}
+        nutrition["meals"] = meals
+        if not any(value for key, value in nutrition.items() if key != "meals") and not meals:
+            nutrition = {}
+    if not sessions and not nutrition and not questions:
+        raise ValueError("Utkastet innehöll varken pass, kostupplägg eller kompletterande frågor.")
     return {"status": STATUS, "title": _string(raw.get("title")) or "Programutkast",
             "goal": _string(raw.get("goal")), "summary": _string(raw.get("summary")),
             "sessions": sessions, "progression": _string(raw.get("progression")),
+            "nutrition": nutrition,
             "safetyNote": _string(raw.get("safetyNote")),
             "joachimReview": _string(raw.get("joachimReview")) or
             "Kontrollera upplägg, belastning och klientens förutsättningar.", "questions": questions}
@@ -190,7 +288,22 @@ def parse_output(data: dict[str, Any], text: str) -> dict[str, Any]:
     if data["mode"] == "chat":
         return {"mode": "chat", "reply": text}
     draft = parse_program_draft(text)
-    summary = text.split("XHU_DRAFT_JSON_START", 1)[0].strip()
+    profile = data.get("profile", {})
+    age_match = re.search(r"\d+", profile.get("ageGroup", ""))
+    age = int(age_match.group()) if age_match else None
+    missing_for_calories = [label for key, label in (("ageGroup", "ålder"), ("sex", "kön"),
+                            ("height", "längd"), ("bodyWeight", "aktuell vikt")) if not profile.get(key)]
+    nutrition = draft.get("nutrition") if isinstance(draft.get("nutrition"), dict) else {}
+    if nutrition and ((age is not None and age < 18) or missing_for_calories):
+        nutrition["dailyCalories"] = ""
+        if age is not None and age < 18:
+            question = "Kalorimål skapas inte för klienter under 18 år."
+        else:
+            question = "Komplettera " + ", ".join(missing_for_calories) + " innan ett individuellt kalorimål bedöms."
+        if question not in draft["questions"]:
+            draft["questions"].append(question)
+    marker = "XHU_DRAFT_V2_START" if "XHU_DRAFT_V2_START" in text else "XHU_DRAFT_JSON_START"
+    summary = text.split(marker, 1)[0].strip()
     return {"mode": "program_draft", "reply": summary or
             "Jag har skapat ett programutkast som väntar på Joachims godkännande.", "draft": draft}
 

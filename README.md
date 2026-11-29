@@ -19,6 +19,8 @@ Krav: Windows, Python 3, OpenCode, Ollama och modellen `gemma4:12b`.
 2. Starta därefter appen med genvägen eller `local-ai/Start-JKPT-Local-AI.ps1`.
 3. Öppna **AI-coach** från appens startsida.
 
+Som PT eller admin väljer du först klient i AI-vyn, eller öppnar **Mina klienter**, väljer en person och trycker **Skapa AI-plan**. AI:n sammanställer klientens mål, profil, skador/begränsningar, vikttrend, mått, matdagbok, schema, senaste pass och aktiva planer. Knappen **Skapa kost- och träningsutkast** skapar ett kombinerat personligt underlag. Viktig information som saknas blir kompletterande frågor i stället för påhittade värden. AI-historiken sparas separat per klient.
+
 Servern binder endast till `127.0.0.1:4178`. Den serverar den riktiga `app/`-katalogen och vidarebefordrar AI-frågor till OpenCode-agenten `personal-trainer` med den lokala Ollama-modellen. Appdata skickas först när användaren trycker på en AI-knapp. Samtal och sparade AI-utkast lagras i den lokala webbläsaren; AI:n aktiverar aldrig ett program automatiskt.
 
 GitHub Pages kan inte köra Python, OpenCode eller Ollama. Därför visar den publika appen hur den lokala versionen startas, medan hela källkoden ligger i detta repo.
@@ -31,6 +33,8 @@ python -m py_compile .\local-ai\server.py
 ```
 
 För webbläsartestet: starta den lokala servern och kör sedan `node .\local-ai\tests\browser_smoke.js`. Testet kontrollerar desktop och mobil, det fullständiga AI-utkastflödet, layoutöverflöd och JavaScript-/konsolfel. Skärmbilder hamnar i ignorerade `test-results/`.
+
+`node .\local-ai\tests\browser_admin_client_smoke.js` testar dessutom PT/admin-flödet med två isolerade testklienter, rätt klientkontext och skydd mot att samtal följer med vid klientbyte.
 
 ## Säkerhet och integritet
 

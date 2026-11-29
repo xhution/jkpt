@@ -12,9 +12,12 @@ import server
 class PayloadTests(unittest.TestCase):
     def test_valid_payload_filters_and_trims(self):
         result = server.validate_payload({"message": "Skapa ett veckoschema", "mode": "program_draft",
-            "profile": {"ageGroup": "Vuxen", "bodyWeight": "78 kg", "admin": "true"},
+            "profile": {"ageGroup": "Vuxen", "bodyWeight": "78 kg", "clientName": "Testklient",
+                        "nutritionLogs": "2026-11-28: 2100 kcal", "admin": "true"},
             "history": [{"role": "user", "content": str(i)} for i in range(12)]})
         self.assertEqual(result["profile"]["bodyWeight"], "78 kg")
+        self.assertEqual(result["profile"]["clientName"], "Testklient")
+        self.assertIn("2100 kcal", result["profile"]["nutritionLogs"])
         self.assertNotIn("admin", result["profile"])
         self.assertEqual(len(result["history"]), 8)
 
@@ -49,7 +52,10 @@ class PromptAndRunnerTests(unittest.TestCase):
 class DraftTests(unittest.TestCase):
     def sample(self):
         return {"title": "Styrka", "sessions": [{"name": "Pass A", "exercises": [
-            {"name": "Knäböj", "sets": "3", "reps": "6", "load": "RIR 2", "rest": "2 min", "comment": "Kontroll"}]}]}
+            {"name": "Knäböj", "sets": "3", "reps": "6", "load": "RIR 2", "rest": "2 min", "comment": "Kontroll"}]}],
+            "nutrition": {"dailyCalories": "2200 kcal", "protein": "130 g",
+                          "mealStructure": "Fyra måltider", "meals": [
+                              {"name": "Frukost", "suggestion": "Gröt och kvarg", "purpose": "Energi"}]}}
 
     def test_normalizes_draft_and_output(self):
         response = "Klart\nXHU_DRAFT_JSON_START\n" + json.dumps(self.sample()) + "\nXHU_DRAFT_JSON_END"
@@ -57,10 +63,54 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(result["reply"], "Klart")
         self.assertEqual(result["draft"]["status"], server.STATUS)
         self.assertEqual(result["draft"]["sessions"][0]["exercises"][0]["name"], "Knäböj")
+        self.assertEqual(result["draft"]["nutrition"]["protein"], "130 g")
+        self.assertEqual(result["draft"]["nutrition"]["meals"][0]["name"], "Frukost")
+
+    def test_parses_local_model_v2_tab_contract(self):
+        response = """Klart för granskning.
+XHU_DRAFT_V2_START
+STATUS\tVäntar på Joachims godkännande
+TITLE\tPersonlig plan
+GOAL\tOrka fotboll
+SESSION\tPass A\tHelkropp\t10 min dynamiskt\t5 min lugnt
+EXERCISE\tKnäböj\t3\t6-8\tRIR 2\t2 min\tKontrollerad teknik
+NUTRITION\t2200 kcal\t130 g\tFyra måltider\tVatten regelbundet\tFölj vikt och ork
+MEAL\tFrukost\tGröt och kvarg\tEnergi inför träning
+QUESTION\tHur ser sömnen ut?
+REVIEW\tBelastning och energimål
+XHU_DRAFT_V2_END"""
+        result = server.parse_output(server.validate_payload({"message": "Skapa plan", "mode": "program_draft"}), response)
+        self.assertEqual(result["reply"], "Klart för granskning.")
+        self.assertEqual(result["draft"]["sessions"][0]["exercises"][0]["load"], "RIR 2")
+        self.assertEqual(result["draft"]["nutrition"]["meals"][0]["purpose"], "Energi inför träning")
+        self.assertEqual(result["draft"]["questions"][0], "Hur ser sömnen ut?")
+        self.assertTrue(any("kalorimål" in q for q in result["draft"]["questions"]))
+
+    def test_calorie_target_requires_complete_adult_profile(self):
+        response = "XHU_DRAFT_V2_START\nNUTRITION\t2200 kcal\t130 g\tFyra mål\tVatten\tFölj upp\nXHU_DRAFT_V2_END"
+        incomplete = server.parse_output(server.validate_payload({"message": "Skapa plan", "mode": "program_draft",
+            "profile": {"ageGroup": "32 år", "sex": "kvinna", "bodyWeight": "68 kg"}}), response)
+        self.assertEqual(incomplete["draft"]["nutrition"]["dailyCalories"], "")
+        self.assertTrue(any("längd" in q for q in incomplete["draft"]["questions"]))
+        complete = server.parse_output(server.validate_payload({"message": "Skapa plan", "mode": "program_draft",
+            "profile": {"ageGroup": "32 år", "sex": "kvinna", "height": "170 cm", "bodyWeight": "68 kg"}}), response)
+        self.assertEqual(complete["draft"]["nutrition"]["dailyCalories"], "2200 kcal")
+
+    def test_minor_never_receives_calorie_target(self):
+        response = "XHU_DRAFT_V2_START\nNUTRITION\t2400 kcal\t\tRegelbundna mål\tVatten\t\nXHU_DRAFT_V2_END"
+        result = server.parse_output(server.validate_payload({"message": "Skapa plan", "mode": "program_draft",
+            "profile": {"ageGroup": "15 år", "sex": "kvinna", "height": "165 cm", "bodyWeight": "55 kg"}}), response)
+        self.assertEqual(result["draft"]["nutrition"]["dailyCalories"], "")
+        self.assertIn("under 18", result["draft"]["questions"][0])
 
     def test_requires_sessions_or_questions(self):
         with self.assertRaises(ValueError):
             server.parse_program_draft("XHU_DRAFT_JSON_START\n{}\nXHU_DRAFT_JSON_END")
+
+    def test_accepts_bounded_nutrition_only_draft(self):
+        response = 'XHU_DRAFT_JSON_START\n{"nutrition":{"mealStructure":"Tre huvudmål"}}\nXHU_DRAFT_JSON_END'
+        draft = server.parse_program_draft(response)
+        self.assertEqual(draft["nutrition"]["mealStructure"], "Tre huvudmål")
 
     def test_repairs_bounded_local_model_json_slips(self):
         response = """XHU_DRAFT_JSON_START
@@ -70,6 +120,16 @@ class DraftTests(unittest.TestCase):
         draft = server.parse_program_draft(response)
         self.assertEqual(draft["title"], "Styrka")
         self.assertEqual(draft["sessions"][0]["exercises"][0]["name"], "Knäböj")
+
+    def test_repairs_gemma_escaped_structural_quotes_and_question_objects(self):
+        response = r'''XHU_DRAFT_JSON_START
+        {"title":"Plan","sessions":[{"name":"Pass A","exercises":[
+        {"name":"Bänkpress\", \"sets\": \"3\", \"reps\": \"8\"}]}],
+        "questions":[{"header":"Fysiska data","question":"Längd saknas."}]}
+        XHU_DRAFT_JSON_END'''
+        draft = server.parse_program_draft(response)
+        self.assertEqual(draft["sessions"][0]["exercises"][0]["name"], "Bänkpress")
+        self.assertEqual(draft["questions"], ["Fysiska data: Längd saknas."])
 
 
 class InstallationTests(unittest.TestCase):
@@ -91,6 +151,9 @@ class InstallationTests(unittest.TestCase):
         self.assertIn("(tab==='ai'&&!(PROF&&PROF.role==='leader'))", app)
         self.assertNotIn("function aiTodayCard(){if(isCoach()", app)
         self.assertNotIn("(tab==='ai'&&!isCoach()", app)
+        self.assertIn('id="aiclient"', app)
+        self.assertIn("AICTX.data={state:st", app)
+        self.assertIn("Skapa kost- och träningsutkast", app)
 
 
 if __name__ == "__main__":

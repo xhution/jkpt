@@ -7,6 +7,8 @@
 - Tillåtna lägen är `chat` och `program_draft`.
 - Servern accepterar högst 64 KiB och lyssnar endast på loopback.
 - Utkast normaliseras på serversidan så statusen aldrig kan ändras av modellen.
+- Nya kost- och träningsutkast använder ett enkelt tab-separerat `XHU_DRAFT_V2`-format som är stabilare för lokala modeller än fri JSON. Äldre JSON-utkast stöds fortfarande.
+- För PT/admin kan den valda klientens tillåtna profil-, vikt-, mått-, kost-, tränings- och plandata skickas till modellen. Klientvalet och samtalshistoriken hålls separerade per klient i webbläsaren.
 
 Agentmallen i `agents/personal-trainer.md` installeras endast om agenten inte redan finns. En befintlig lokalt anpassad agent skrivs alltså inte över.
 
