@@ -2184,7 +2184,9 @@ let AI=lsGet(AIKEY,{messages:[],draft:null,busy:false,health:null});AI.busy=fals
 let aiHealthTimer=0,aiHealthPending=false,aiHealthError='';
 let AICTX={id:'',name:'',clients:null,data:null,loading:false,error:''};
 const aiLocal=()=>['127.0.0.1','localhost','::1'].includes(location.hostname)&&location.port==='4178';
-const AI_REMOTE='https://ai.joachimkantola.se',aiBase=()=>aiLocal()?location.origin:AI_REMOTE,aiUrl=p=>aiBase()+p;
+const AI_REMOTE='https://ai.joachimkantola.se',AI_FALLBACK='https://celebs-oct-heather-poster.trycloudflare.com';
+let aiRemoteBase=AI_REMOTE;
+const aiBase=()=>aiLocal()?location.origin:aiRemoteBase,aiUrl=p=>aiBase()+p;
 function aiTodayCard(){if(!isCoach())return '';
   return `<button class="card tcard aicard" data-act="aiopen"><span class="lbl">Lokal PT-assistent</span><strong>Skapa klientupplägg med AI</strong><span class="mut sm">Välj en klient så analyserar AI:n mål, värden, kost och träningsloggar. AI:n skapar bara utkast som du granskar och godkänner.</span></button>`}
 const aiStateKey=()=>isCoach()&&AICTX.id?`${AIKEY}.client.${AICTX.id}`:AIKEY;
@@ -2208,7 +2210,7 @@ async function aiLoadClient(){if(!isCoach()||!AICTX.id||!sb||AICTX.loading)retur
 async function aiSelectClient(id,name){if(AICTX.id)aiSave();const c=(AICTX.clients||[]).find(x=>x.id===id);AICTX.id=id;AICTX.name=name||(c&&(c.name||c.email))||'';AICTX.data=null;AICTX.error='';lsSet(UK('aiclient'),id?{id,name:AICTX.name}:null);AI=lsGet(id?`${AIKEY}.client.${id}`:AIKEY,{messages:[],draft:null,busy:false,health:AI.health});AI.busy=false;render();if(id)await aiLoadClient()}
 async function aiEnsureClients(){if(!isCoach()||!sb||AICTX.loading)return;if(AICTX.clients===null){AICTX.loading=true;const r=await sb.rpc('pt_clients');AICTX.loading=false;if(r.error){AICTX.clients=[];AICTX.error='Kunde inte hämta klienter. Kontrollera PT-behörigheten.';render();return}AICTX.clients=r.data||[];const saved=lsGet(UK('aiclient'),null),c=saved&&AICTX.clients.find(x=>x.id===saved.id);if(c){await aiSelectClient(c.id,c.name||c.email);return}render();return}if(AICTX.id&&!AICTX.data&&!AICTX.error)await aiLoadClient()}
 function aiView(){if(!isCoach())return `<section class="card"><h2>Endast för PT</h2><p class="mut">AI-assistenten är Joachims interna arbetsverktyg. Klienter använder appen för att registrera mål, värden, kost och träning.</p></section>`;const local=aiLocal(),ready=!!AICTX.data,shown=!!AICTX.id,msgs=shown?(AI.messages||[]).map(m=>`<div class="aimsg ${m.role==='user'?'user':'assistant'}">${esc(m.content)}</div>`).join(''):'';
-  return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><section class="card aicard"><div class="row" style="justify-content:space-between"><div><div class="lbl">JoachimKantola PT</div><h2 style="margin:3px 0">AI-assistent för PT</h2></div><span id="aistate" class="aibadge${AI.health?' on':''}"><i></i>${AI.health?'AI-datorn är online':'Kontrollerar AI-datorn…'}</span></div><p class="mut sm">AI:n är ditt interna arbetsverktyg. Den sammanställer klientdata och skapar kost- och träningsutkast till dig, men kontaktar inte klienten och aktiverar aldrig ett upplägg.</p><div id="aioffline" class="aisafety"${AI.health?' hidden':''}><span id="aidetail">${aiHealthError?esc(aiHealthError):'Anslutningen till AI-datorn kontrolleras. Det kan ta några sekunder första gången.'}</span><div class="row" style="margin-top:9px"><button class="btn" data-act="airetry">Försök igen</button><a class="btn txt" href="${AI_REMOTE}/api/health" target="_blank" rel="noopener">Öppna anslutningstest</a></div></div></section>
+  return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><section class="card aicard"><div class="row" style="justify-content:space-between"><div><div class="lbl">JoachimKantola PT</div><h2 style="margin:3px 0">AI-assistent för PT</h2></div><span id="aistate" class="aibadge${AI.health?' on':''}"><i></i>${AI.health?'AI-datorn är online':'Kontrollerar AI-datorn…'}</span></div><p class="mut sm">AI:n är ditt interna arbetsverktyg. Den sammanställer klientdata och skapar kost- och träningsutkast till dig, men kontaktar inte klienten och aktiverar aldrig ett upplägg.</p><div id="aioffline" class="aisafety"${AI.health?' hidden':''}><span id="aidetail">${aiHealthError?esc(aiHealthError):'Anslutningen till AI-datorn kontrolleras. Ordinarie adress och Cloudflare-reserven provas automatiskt.'}</span><div class="row" style="margin-top:9px"><button class="btn" data-act="airetry">Försök igen</button><a class="btn txt" href="${AI_FALLBACK}/api/health" target="_blank" rel="noopener">Öppna reservtest</a></div></div></section>
   ${aiClientPanel()}<div class="aimessages" id="aimessages">${msgs||'<p class="mut">Välj en klient. Därefter kan AI:n analysera mål, värden, kost och träningsloggar och skapa ett personligt utkast till dig.</p>'}</div>${shown?aiDraftHtml(AI.draft):''}
   <section class="card"><label for="aiq"><b>${AICTX.id?`Plan för ${esc(AICTX.name)}`:'Välj en klient först'}</b></label><textarea id="aiq" class="aiask" maxlength="4000" placeholder="T.ex. Skapa ett komplett kost- och träningsupplägg som passar klientens mål, schema och senaste utveckling."${!AI.health||!ready||AI.busy||AICTX.loading?' disabled':''}></textarea><div class="row" style="margin-top:10px"><button class="btn pri" data-act="aisend" data-mode="chat"${!AI.health||!ready||AI.busy||AICTX.loading?' disabled':''}>${AI.busy?'AI:n arbetar…':'Be AI:n analysera'}</button><button class="btn" data-act="aisend" data-mode="program_draft"${!AI.health||!ready||AI.busy||AICTX.loading?' disabled':''}>Skapa kost- och träningsutkast</button>${shown&&AI.messages.length?'<button class="btn txt" data-act="aiclear">Rensa samtal</button>':''}</div><p class="mut sm">Körs på din egen dator via OpenCode + Ollama. Vald klientdata skickas krypterat och endast när du trycker på en AI-knapp. Utkastet går inte till klienten förrän du själv har granskat och godkänt det. Vid akuta symtom: avbryt träningen och kontakta 112 eller vården.</p></section>`}
 async function aiAfter(){
@@ -2216,15 +2218,17 @@ async function aiAfter(){
   if(aiHealthPending)return;
   aiHealthPending=true;
   let lastError=null;
-  for(let attempt=0;attempt<2&&!AI.health;attempt++){
+  const bases=aiLocal()?[location.origin]:[AI_REMOTE,AI_FALLBACK];
+  for(const base of bases){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
-    try{const r=await fetch(aiUrl('/api/health'),{cache:'no-store',signal:ctrl.signal});if(!r.ok)throw new Error(`HTTP ${r.status}`);AI.health=await r.json();aiHealthError=''}
+    try{const r=await fetch(base+'/api/health',{cache:'no-store',signal:ctrl.signal});if(!r.ok)throw new Error(`HTTP ${r.status}`);AI.health=await r.json();aiRemoteBase=base;aiHealthError=''}
     catch(e){AI.health=null;lastError=e}
     finally{clearTimeout(timer)}
-    if(!AI.health&&attempt===0)await new Promise(ok=>setTimeout(ok,700));
+    if(AI.health)break;
+    await new Promise(ok=>setTimeout(ok,350));
   }
   aiHealthPending=false;
-  if(!AI.health)aiHealthError=lastError&&lastError.name==='AbortError'?'AI-datorn svarade inte inom 10 sekunder. Försök igen eller öppna anslutningstestet.':`Telefonen kunde inte nå AI-adressen${lastError&&lastError.message?`: ${lastError.message}`:''}. Försök igen eller öppna anslutningstestet.`;
+  if(!AI.health)aiHealthError=lastError&&lastError.name==='AbortError'?'AI-datorn svarade inte via ordinarie adress eller reservvägen. Försök igen eller öppna reservtestet.':`Telefonen kunde inte nå ordinarie adress eller reservvägen${lastError&&lastError.message?`: ${lastError.message}`:''}. Försök igen eller öppna reservtestet.`;
   const s=$('#aistate'),off=$('#aioffline');
   if(s){s.classList.toggle('on',!!AI.health);s.innerHTML=`<i></i>${AI.health?'AI-datorn är online':'AI-datorn är offline'}`}
   if(off){off.hidden=!!AI.health;const d=$('#aidetail');if(d)d.textContent=aiHealthError}
