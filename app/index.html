@@ -377,6 +377,14 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 .tabs svg{width:24px;height:24px}
 .tabs .live{position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--acc)}
 .tabs button[aria-current=page] svg{color:var(--acc)}
+.aicard{border-left:6px solid var(--vio);background:linear-gradient(135deg,color-mix(in srgb,var(--vio) 12%,var(--card)),var(--card) 62%)}
+.aicard strong{font-size:20px}.aibadge{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700;color:var(--mut)}
+.aibadge i{width:8px;height:8px;border-radius:50%;background:var(--org)}.aibadge.on i{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.aimessages{display:flex;flex-direction:column;gap:9px;margin:12px 0}.aimsg{max-width:88%;padding:10px 12px;border-radius:13px;white-space:pre-wrap;line-height:1.45}
+.aimsg.user{align-self:flex-end;background:var(--acc);color:var(--on-acc)}.aimsg.assistant{align-self:flex-start;background:var(--line)}
+.aidraft{border:1px solid color-mix(in srgb,var(--vio) 65%,var(--line));border-radius:14px;padding:12px;margin-top:12px}.aidraft table{font-size:14px}
+.aiask{width:100%;min-height:104px;resize:vertical}.aisafety{border-left:4px solid var(--org);padding:9px 11px;background:color-mix(in srgb,var(--org) 9%,var(--card));border-radius:0 10px 10px 0}
+@media(max-width:520px){.aidraft .rec thead{display:none}.aidraft .rec,.aidraft .rec tbody,.aidraft .rec tr,.aidraft .rec td{display:block;width:100%}.aidraft .rec tr{padding:8px 0;border-top:1px solid var(--line)}.aidraft .rec td{border:0;padding:3px 0;text-align:left!important}.aidraft .rec td:not(:first-child)::before{content:attr(data-label) ': ';color:var(--mut);font-weight:600}.aimsg{max-width:94%}}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .sheet[hidden]{display:none}
 .panel{background:var(--bg);width:100%;max-width:720px;max-height:86%;border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
@@ -1644,10 +1652,10 @@ function idagView(){
   const plan=S.plan[d]||[];
   let today;
   if(plan.length){
-    today=`<section class="card today"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 0">${esc(S.names[d]||'Dagens pass')}</h2><ul class="exl">${plan.map(id=>{const e=EX(id),l=lastFor(id),sg=suggest(id);return `<li><span>${esc(e.n)}</span><span>${sg?esc(summ(e.t,sg.sets))+' '+ARW[sg.dir]:l?esc(summ(e.t,l.sets)):'Ny'}</span></li>`}).join('')}</ul><button class="btn pri big" data-act="start" data-d="${d}">Starta pass</button></section><button class="btn big" style="margin-top:10px" data-act="logact">Logga fotboll, padel, brottning …</button>${chatCard()}${deloadCard()}${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
+    today=`<section class="card today"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 0">${esc(S.names[d]||'Dagens pass')}</h2><ul class="exl">${plan.map(id=>{const e=EX(id),l=lastFor(id),sg=suggest(id);return `<li><span>${esc(e.n)}</span><span>${sg?esc(summ(e.t,sg.sets))+' '+ARW[sg.dir]:l?esc(summ(e.t,l.sets)):'Ny'}</span></li>`}).join('')}</ul><button class="btn pri big" data-act="start" data-d="${d}">Starta pass</button></section><button class="btn big" style="margin-top:10px" data-act="logact">Logga fotboll, padel, brottning …</button>${aiTodayCard()}${chatCard()}${deloadCard()}${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
   }else{
     const others=S.plan.map((p,i)=>p.length?`<button class="btn" data-act="start" data-d="${i}">${esc(S.names[i]||DAYS[i])}</button>`:'').join('');
-    today=`<section class="card today" style="border-left-color:var(--steel)"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 6px">Vilodag</h2><p class="mut" style="margin:0 0 12px">Vill du träna ändå? Välj ett pass ur schemat eller börja ett tomt.</p><div class="row">${others}<button class="btn" data-act="start" data-d="-1">Tomt pass</button></div><button class="btn pri big" style="margin-top:12px" data-act="logact">Logga en aktivitet</button></section>${chatCard()}${deloadCard()}${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
+    today=`<section class="card today" style="border-left-color:var(--steel)"><div class="lbl">Idag · ${DAYS[d]}</div><h2 style="margin:4px 0 6px">Vilodag</h2><p class="mut" style="margin:0 0 12px">Vill du träna ändå? Välj ett pass ur schemat eller börja ett tomt.</p><div class="row">${others}<button class="btn" data-act="start" data-d="-1">Tomt pass</button></div><button class="btn pri big" style="margin-top:12px" data-act="logact">Logga en aktivitet</button></section>${aiTodayCard()}${chatCard()}${deloadCard()}${myProfCard()}${teamToday()}${kostToday()}${ptToday()}`;
   }
   return `<div class="bellcap"><span class="big-n">${wk.length}${S.plan.filter(x=>x.length).length?` <span class="bellof">av ${S.plan.filter(x=>x.length).length}</span>`:''} pass</span><span class="mut sm">denna vecka, en skiva per pass</span></div>${bell(wk.slice().reverse().map(s=>KIND[kind(s)]),S.plan.filter(x=>x.length).length)}<div class="week">${week}</div>${today}<div class="stats"><div><div class="big-n">${m30}</div><span>pass senaste 30 dagarna</span></div><div><div class="big-n">${v.toLocaleString('sv-SE')}</div><span>kg lyfta denna vecka</span></div><div><div class="big-n">${wk.reduce((a,s)=>a+(num(s.dur)||0),0)}</div><span>min träning denna vecka</span></div></div>`;
 }
@@ -2168,8 +2176,32 @@ Object.assign(TACT,{
 document.addEventListener('change',async e=>{if(e.target.id==='tsel'){await flush();TID=e.target.value;S.teamId=TID;S.team=null;lastTS={};lastTeam='';tOpen=null;await teamPull(true);save();render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jcode'){e.preventDefault();joinTeam()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tpn'){e.preventDefault();TACT.tpadd()}});
-const TITLES={chat:'Chatt',kost:'Kost',pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
-const VIEWS={chat:chatView,kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
+
+/* ---------- lokal AI-coach ---------- */
+const AIKEY='jkpt.ai.coach.v1',AIDRAFTS='jkpt.ai.pending-drafts.v1';
+let AI=lsGet(AIKEY,{messages:[],draft:null,busy:false,health:null});AI.busy=false;
+const aiLocal=()=>['127.0.0.1','localhost','::1'].includes(location.hostname)&&location.port==='4178';
+function aiTodayCard(){if(isCoach()||(PROF&&PROF.role==='leader'))return '';
+  return `<button class="card tcard aicard" data-act="aiopen"><span class="lbl">Lokal AI-coach</span><strong>Fråga om träning och kost</strong><span class="mut sm">Använder din profil och dina senaste pass. Programutkast måste godkännas av Joachim.</span></button>`}
+function aiProfile(){const P=S.myprof||{},bw=(S.bw||[]).slice().sort((a,b)=>String(a.d).localeCompare(String(b.d))),mat=(S.mat||[]).slice().sort((a,b)=>String(a.d).localeCompare(String(b.d)));
+  const logs=H.slice(0,8).map(s=>`${fdate(s.date)}: ${s.name}, ${s.dur||0} min, ${s.items.map(it=>`${EX(it.ex).n} ${summ(EX(it.ex).t,it.sets)}`).join('; ')}`).join('\n');
+  const plans=(PT.progs||[]).filter(p=>p.active!==false).map(p=>`${p.kind==='diet'?'Kost':'Träning'}: ${p.title}`).join('; ');
+  return {ageGroup:P.age?`${P.age} år`:'',experience:P.lvl||'',goal:P.goal||'',bodyWeight:bw.length?`${bw[bw.length-1].kg} kg`:(P.w?`${P.w} kg`:''),schedule:S.plan.map((p,i)=>p.length?`${DAYS[i]}: ${S.names[i]||'Pass'}`:'').filter(Boolean).join('; '),equipment:P.eq||'',foodPreferences:[P.veg?'Vegetarisk':'',(P.no||[]).join(', '),P.dis||''].filter(Boolean).join('; '),limitations:P.inj||'',trainingLogs:logs,measurements:mat.length?JSON.stringify(mat[mat.length-1]):'',nutritionPlan:plans}}
+function aiDraftHtml(d){if(!d)return '';const qs=(d.questions||[]).map(q=>`<li>${esc(q)}</li>`).join('');const sessions=(d.sessions||[]).map(s=>`<section class="aidraft"><div class="lbl">${esc(s.focus||'Programutkast')}</div><h3>${esc(s.name)}</h3>${s.warmup?`<p class="sm"><b>Uppvärmning:</b> ${esc(s.warmup)}</p>`:''}<div style="overflow-x:auto"><table class="rec"><thead><tr><th>Övning</th><th>Set × reps</th><th>Belastning</th><th>Vila</th></tr></thead><tbody>${(s.exercises||[]).map(x=>`<tr><td><b>${esc(x.name)}</b>${x.comment?`<br><span class="mut sm">${esc(x.comment)}</span>`:''}</td><td data-label="Set × reps">${esc(x.sets)} × ${esc(x.reps)}</td><td data-label="Belastning">${esc(x.load)}</td><td data-label="Vila">${esc(x.rest)}</td></tr>`).join('')}</tbody></table></div>${s.cooldown?`<p class="sm"><b>Avslutning:</b> ${esc(s.cooldown)}</p>`:''}</section>`).join('');
+  return `<div class="card" id="aidraft"><span class="tagc">${esc(d.status||'Väntar på Joachims godkännande')}</span><h2>${esc(d.title||'Programutkast')}</h2>${d.summary?`<p>${esc(d.summary)}</p>`:''}${sessions}${qs?`<h3>Jag behöver veta</h3><ul>${qs}</ul>`:''}${d.progression?`<p><b>Progression:</b> ${esc(d.progression)}</p>`:''}${d.safetyNote?`<p class="aisafety"><b>Säkerhet:</b> ${esc(d.safetyNote)}</p>`:''}<p class="mut sm"><b>Joachim granskar:</b> ${esc(d.joachimReview||'upplägg, belastning och förutsättningar')}</p><button class="btn pri big" data-act="aisave">Spara för Joachims granskning</button></div>`}
+function aiView(){const local=aiLocal(),msgs=(AI.messages||[]).map(m=>`<div class="aimsg ${m.role==='user'?'user':'assistant'}">${esc(m.content)}</div>`).join('');
+  return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><section class="card aicard"><div class="row" style="justify-content:space-between"><div><div class="lbl">JoachimKantola PT</div><h2 style="margin:3px 0">AI-coach</h2></div><span id="aistate" class="aibadge${AI.health?' on':''}"><i></i>${AI.health?'Lokal AI ansluten':local?'Kontrollerar…':'Kräver lokal start'}</span></div><p class="mut sm">AI:n ger stöd mellan passen men ersätter inte Joachim. Den ändrar aldrig ett aktivt program eller en kostplan.</p></section>
+  ${local?'':`<section class="card"><h3>Starta den lokala AI-versionen</h3><p>GitHub Pages kan inte köra din privata Ollama-modell. Starta <b>JKPT med lokal AI</b> på datorn och öppna appen där.</p><a class="btn pri big" href="http://127.0.0.1:4178/">Öppna lokal AI-app</a></section>`}
+  <div class="aimessages" id="aimessages">${msgs||'<p class="mut">Fråga om teknik, återhämtning, kost eller be om ett programutkast. Dina senaste appdata skickas bara till din lokala AI när du trycker på en knapp.</p>'}</div>${aiDraftHtml(AI.draft)}
+  <section class="card"><label for="aiq"><b>Vad vill du ha hjälp med?</b></label><textarea id="aiq" class="aiask" maxlength="4000" placeholder="T.ex. Jag missade sista setet i knäböj – vad gör jag nästa pass?"${!local||AI.busy?' disabled':''}></textarea><div class="row" style="margin-top:10px"><button class="btn pri" data-act="aisend" data-mode="chat"${!local||AI.busy?' disabled':''}>${AI.busy?'AI:n arbetar…':'Fråga AI-coachen'}</button><button class="btn" data-act="aisend" data-mode="program_draft"${!local||AI.busy?' disabled':''}>Skapa programutkast</button>${AI.messages.length?'<button class="btn txt" data-act="aiclear">Rensa samtal</button>':''}</div><p class="mut sm">Lokalt via OpenCode + Ollama. Samtalet sparas bara i den här webbläsaren. Vid akuta symtom: avbryt träningen och kontakta 112 eller vården.</p></section>`}
+async function aiAfter(){if(tab!=='ai'||!aiLocal())return;try{const r=await fetch('/api/health',{cache:'no-store'});if(!r.ok)throw 0;AI.health=await r.json()}catch(e){AI.health=null}const s=$('#aistate');if(s){s.classList.toggle('on',!!AI.health);s.innerHTML=`<i></i>${AI.health?'Lokal AI ansluten':'AI-servern svarar inte'}`}}
+async function aiSend(mode){const q=$('#aiq'),message=(q&&q.value||'').trim();if(message.length<3){toast('Skriv en fråga först');return}const history=(AI.messages||[]).slice(-8);AI.messages.push({role:'user',content:message});AI.busy=true;AI.draft=null;lsSet(AIKEY,AI);render();
+  try{const r=await fetch('/api/coach',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,mode,profile:aiProfile(),history})});const out=await r.json();if(!r.ok)throw new Error(out.error||`HTTP ${r.status}`);AI.messages.push({role:'assistant',content:out.reply});AI.draft=out.draft||null}
+  catch(e){AI.messages.push({role:'assistant',content:`Kunde inte nå AI-coachen: ${e.message}. Kontrollera att OpenCode, Ollama och den lokala JKPT-servern körs.`})}finally{AI.busy=false;lsSet(AIKEY,AI);render();setTimeout(()=>{$('#scroll').scrollTop=$('#scroll').scrollHeight},0)}}
+const AIACT={aiopen:()=>{tab='ai';render();$('#scroll').scrollTop=0;aiAfter()},aisend:b=>aiSend(b.dataset.mode||'chat'),aiclear:()=>{AI={messages:[],draft:null,busy:false,health:AI.health};lsSet(AIKEY,AI);render();aiAfter()},aisave:()=>{if(!AI.draft)return;const a=lsGet(AIDRAFTS,[]);a.unshift({id:uid8(),createdAt:new Date().toISOString(),status:'Väntar på Joachims godkännande',draft:AI.draft});lsSet(AIDRAFTS,a.slice(0,20));toast('Utkastet är sparat för Joachims granskning')}};
+
+const TITLES={ai:'AI-coach',chat:'Chatt',kost:'Kost',pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
+const VIEWS={ai:aiView,chat:chatView,kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
 const ALLTABS=['idag','schema','kost','stat','hist','ovn','lag'];
 function tabsFor(){const r=(PROF&&PROF.role)||'client';if(r==='admin')return ALLTABS;if(r==='leader')return ['lag'];
   const t=['idag','schema','kost','stat','hist','ovn'];if(TID)t.push('lag');return t}
@@ -2178,7 +2210,7 @@ function applyTabs(){const al=tabsFor(),nav=document.querySelector('.tabs');if(!
   nav.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;nav.hidden=n<=1;document.body.classList.toggle('notabs',n<=1)}
 function render(){
   if(!VIEWS[tab])tab='idag';
-  {const al=tabsFor();const extra=(tab==='pt'&&isCoach())||(tab==='kost'&&al.includes('kost'))||(tab==='chat'&&!!ME&&!(PROF&&PROF.role==='leader'));if(!al.includes(tab)&&!extra)tab=al[0]}
+  {const al=tabsFor();const extra=(tab==='pt'&&isCoach())||(tab==='kost'&&al.includes('kost'))||(tab==='chat'&&!!ME&&!(PROF&&PROF.role==='leader'))||(tab==='ai'&&!isCoach()&&!(PROF&&PROF.role==='leader'));if(!al.includes(tab)&&!extra)tab=al[0]}
   applyTabs();
   ro.disconnect();
   $('#ttl').textContent=tab==='idag'&&S.active?'Träning':TITLES[tab];
@@ -2186,6 +2218,7 @@ function render(){
   if(tab==='stat')drawStats();
   if(tab==='lag'&&tSub==='spel'&&TID)peopleBox();
   if(tab==='pt')ptAfter();
+  if(tab==='ai')aiAfter();
   if(tab==='chat')chatStart(ME.id);else if(!(tab==='pt'&&ptSub==='chatt'))chatStop();
   deepAfter();
   mountHolos();
@@ -3202,6 +3235,7 @@ const ACT={
   pick:b=>{const cb=sheetCb;closeSheet();cb&&cb(b.dataset.ex)}
 };
 Object.assign(ACT,PACT);
+Object.assign(ACT,AIACT);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f)f(b,+b.dataset.i,+b.dataset.j)});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('input',e=>{const t=e.target;
