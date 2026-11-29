@@ -72,6 +72,8 @@ let browser;
   await page.getByText("2 viktvärden").waitFor();
   await page.locator("#aiq").fill("Skapa en så välanpassad kost- och träningsplan som möjligt utifrån klientens data.");
   await page.locator('[data-act="aisend"][data-mode="program_draft"]').click();
+  await page.locator(".aiwork").waitFor();
+  const workVisible = await page.getByText("Arbetsstatus – ungefärligt steg").count();
   await page.locator("#aidraft").waitFor();
   const annaReply = await page.getByText("Personligt utkast skapat för Anna.").count();
   const nutrition = await page.getByText("Personligt kostupplägg").count();
@@ -96,9 +98,9 @@ let browser;
     height: annaProfile && annaProfile.height,
     weightHistory: annaProfile && annaProfile.bodyWeightHistory,
     requestedByCoach: annaProfile && annaProfile.requestedByCoach,
-    annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, pageErrors,
+    workVisible, annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, pageErrors,
   };
-  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
+  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
     throw new Error(JSON.stringify(result));
   }
   console.log(JSON.stringify(result));
