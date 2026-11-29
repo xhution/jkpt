@@ -21,13 +21,14 @@ const TEST_WORKOUTS={
   'bo-2':[]
 };
 const TEST_PROGRAMS={
-  'anna-1':[{id:'p1',kind:'training',title:'Styrkeblock',active:true,data:{days:[{n:'Ben',items:[{ex:'squat',s:3,r:'6-8'}]}]}},{id:'p2',kind:'diet',title:'Matplan',active:true,data:{kcal:2200,prot:130}}],
+  'anna-1':[{id:'p1',client_id:'anna-1',kind:'training',title:'Styrkeblock',active:true,data:{days:[{n:'Ben',items:[{ex:'squat',s:3,r:'6-8'}]}]}},{id:'p2',client_id:'anna-1',kind:'diet',title:'Matplan',active:true,data:{kcal:2200,prot:130}}],
   'bo-2':[]
 };
+window.TEST_PROGRAMS=TEST_PROGRAMS;
 function testQuery(table){
-  const q={filters:{},select(){return q},eq(k,v){q.filters[k]=v;return q},order(){return q},limit(){return q},gte(){return q},is(){return q},
-    result(){const id=q.filters.user_id||q.filters.client_id;if(table==='user_state')return {data:{data:TEST_STATE[id]||{}},error:null};if(table==='workouts')return {data:TEST_WORKOUTS[id]||[],error:null};if(table==='programs')return {data:TEST_PROGRAMS[id]||[],error:null};return {data:[],error:null}},
-    maybeSingle(){return Promise.resolve(q.result())},then(ok,bad){return Promise.resolve(q.result()).then(ok,bad)}};
+  const q={filters:{},notFilters:{},action:'select',payload:null,select(){return q},insert(v){q.action='insert';q.payload=v;return q},update(v){q.action='update';q.payload=v;return q},eq(k,v){q.filters[k]=v;return q},neq(k,v){q.notFilters[k]=v;return q},order(){return q},limit(){return q},gte(){return q},is(){return q},
+    result(){const id=q.filters.user_id||q.filters.client_id||(q.payload&&q.payload.client_id);if(table==='user_state')return {data:{data:TEST_STATE[id]||{}},error:null};if(table==='workouts')return {data:TEST_WORKOUTS[id]||[],error:null};if(table==='programs'){const rows=TEST_PROGRAMS[id]||(TEST_PROGRAMS[id]=[]);if(q.action==='insert'){const row=Object.assign({id:'new-'+(rows.length+1)},q.payload);rows.push(row);return {data:row,error:null}}if(q.action==='update'){rows.filter(p=>Object.entries(q.filters).every(([k,v])=>p[k]===v)&&Object.entries(q.notFilters).every(([k,v])=>p[k]!==v)).forEach(p=>Object.assign(p,q.payload));return {data:null,error:null}}return {data:rows.filter(p=>Object.entries(q.filters).every(([k,v])=>p[k]===v)),error:null}}return {data:[],error:null}},
+    single(){return Promise.resolve(q.result())},maybeSingle(){return Promise.resolve(q.result())},then(ok,bad){return Promise.resolve(q.result()).then(ok,bad)}};
   return q;
 }
 sb={auth:{getSession:async()=>({data:{session:{access_token:'test-access-token'}}})},rpc:async name=>({data:name==='pt_clients'?TEST_CLIENTS:[],error:null}),from:testQuery};
@@ -78,9 +79,18 @@ let browser;
   const annaReply = await page.getByText("Personligt utkast skapat för Anna.").count();
   const nutrition = await page.getByText("Personligt kostupplägg").count();
   const annaProfile = posted && posted.profile;
+  await page.locator('[data-act="aiapproveall"]').click();
+  await page.getByRole('button', { name: 'Godkänn allt', exact: true }).click();
+  await page.getByText('✓ Allt är aktiverat').waitFor();
+  const annaPrograms = await page.evaluate(() => window.TEST_PROGRAMS['anna-1']);
+  const newTraining = annaPrograms.find(p => p.kind === 'training' && p.id.startsWith('new-'));
+  const newDiet = annaPrograms.find(p => p.kind === 'diet' && p.id.startsWith('new-'));
   const results = path.resolve(__dirname, "..", "..", "test-results");
   fs.mkdirSync(results, { recursive: true });
   await page.screenshot({ path: path.join(results, "jkpt-ai-admin-client-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(results, "jkpt-ai-approval-mobile.png"), fullPage: true });
+  const approvalMobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
   await page.locator("#aiclient").selectOption("bo-2");
   await page.getByText("0 pass").waitFor();
@@ -98,9 +108,12 @@ let browser;
     height: annaProfile && annaProfile.height,
     weightHistory: annaProfile && annaProfile.bodyWeightHistory,
     requestedByCoach: annaProfile && annaProfile.requestedByCoach,
+    approvedTraining: !!(newTraining && newTraining.active && newTraining.data.days[0].items[0].ex === 'squat'),
+    approvedDiet: !!(newDiet && newDiet.active && newDiet.data.kcal === '2200' && newDiet.data.meals[0].t.includes('Gröt och kvarg')),
+    archivedPrevious: annaPrograms.filter(p => ['p1','p2'].includes(p.id)).every(p => p.active === false), approvalMobileOverflow,
     workVisible, annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, pageErrors,
   };
-  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
+  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || !result.approvedTraining || !result.approvedDiet || !result.archivedPrevious || approvalMobileOverflow > 1 || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
     throw new Error(JSON.stringify(result));
   }
   console.log(JSON.stringify(result));
