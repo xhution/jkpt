@@ -23,6 +23,12 @@ AI-assistenten är endast ett internt arbetsverktyg för PT/admin och visas inte
 
 Servern binder endast till `127.0.0.1:4178`. Den serverar den riktiga `app/`-katalogen och vidarebefordrar AI-frågor till OpenCode-agenten `personal-trainer` med den lokala Ollama-modellen. Appdata skickas först när användaren trycker på en AI-knapp. Samtal och sparade AI-utkast lagras i den lokala webbläsaren; AI:n aktiverar aldrig ett program automatiskt.
 
+### AI online när datorn är igång
+
+Den publika appen använder `https://ai.joachimkantola.se` när den lokala datorn är nåbar genom en Cloudflare Tunnel. När datorn eller tunneln är avstängd visar appen **AI-datorn är offline** och stänger endast av AI-knapparna; övriga delar av appen fortsätter fungera. API:t kräver en giltig Supabase-session, verifierad PT/admin-behörighet och åtkomst till vald klient.
+
+Skapa en fjärrhanterad Cloudflare Tunnel med public hostname `ai.joachimkantola.se` och origin `http://localhost:4178`. Kör därefter `local-ai/Configure-JKPT-Online-AI.ps1` en gång och klistra in tunnel-token när den frågar. Token krypteras med Windows DPAPI och en autostartgenväg skapas för det aktuella Windows-kontot. Inga inkommande routerportar ska öppnas.
+
 GitHub Pages kan inte köra Python, OpenCode eller Ollama. Därför visar den publika appen hur den lokala versionen startas, medan hela källkoden ligger i detta repo.
 
 ## Verifiering

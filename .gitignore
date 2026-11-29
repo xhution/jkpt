@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 test-results/
 local-ai/*.log
+local-ai/.secrets/

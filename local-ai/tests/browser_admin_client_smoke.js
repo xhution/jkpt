@@ -30,7 +30,7 @@ function testQuery(table){
     maybeSingle(){return Promise.resolve(q.result())},then(ok,bad){return Promise.resolve(q.result()).then(ok,bad)}};
   return q;
 }
-sb={rpc:async name=>({data:name==='pt_clients'?TEST_CLIENTS:[],error:null}),from:testQuery};
+sb={auth:{getSession:async()=>({data:{session:{access_token:'test-access-token'}}})},rpc:async name=>({data:name==='pt_clients'?TEST_CLIENTS:[],error:null}),from:testQuery};
 const auth=document.querySelector('#auth');if(auth)auth.hidden=true;document.body.classList.remove('locked');
 render();setSync('ok');
 `;
@@ -86,6 +86,7 @@ let browser;
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const result = {
     clientName: annaProfile && annaProfile.clientName,
+    clientId: annaProfile && annaProfile.clientId,
     goal: annaProfile && annaProfile.goal,
     sex: annaProfile && annaProfile.sex,
     height: annaProfile && annaProfile.height,
@@ -93,7 +94,7 @@ let browser;
     requestedByCoach: annaProfile && annaProfile.requestedByCoach,
     annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, pageErrors,
   };
-  if (result.clientName !== "Anna" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
+  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
     throw new Error(JSON.stringify(result));
   }
   console.log(JSON.stringify(result));

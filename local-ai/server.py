@@ -1,4 +1,4 @@
-"""Loopback-only bridge between the JKPT web app and the local OpenCode PT agent."""
+"""Authenticated bridge between the JKPT web app and the local OpenCode PT agent."""
 from __future__ import annotations
 
 import argparse
@@ -7,12 +7,15 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
-HOST, PORT, VERSION = "127.0.0.1", 4178, "1.2.0"
+HOST, PORT, VERSION = "127.0.0.1", 4178, "1.3.0"
 LOCAL_DIR = Path(__file__).resolve().parent
 REPO_DIR = LOCAL_DIR.parent
 APP_DIR = REPO_DIR / "app"
@@ -21,10 +24,16 @@ LOCAL_MODEL = os.environ.get("XHU_PT_MODEL", "ollama/gemma4:12b")
 STATUS = "Väntar på Joachims godkännande"
 COACH_CONTEXT = "Ja, skriv underlaget till Joachim"
 MAX_BODY = 64 * 1024
+SUPABASE_URL = "https://vvcvwedwuusgqgyvcdfe.supabase.co"
+SUPABASE_KEY = "sb_publishable_vbcJCkeJmTe5yrQSy6BHrw_wpaKGSNK"
+ALLOWED_ORIGINS = {"https://joachimkantola.se", "https://www.joachimkantola.se",
+                   "http://127.0.0.1:4178", "http://localhost:4178"}
+RATE_LIMIT, RATE_WINDOW = 12, 60.0
+_requests_by_user: dict[str, list[float]] = {}
 ALLOWED_PROFILE_FIELDS = {
     "ageGroup", "sex", "height", "experience", "goal", "bodyWeight", "schedule", "equipment",
     "foodPreferences", "limitations", "trainingLogs", "measurements", "nutritionPlan",
-    "clientName", "bodyWeightHistory", "nutritionLogs", "requestedByCoach", "missingData",
+    "clientId", "clientName", "bodyWeightHistory", "nutritionLogs", "requestedByCoach", "missingData",
 }
 
 
@@ -53,6 +62,45 @@ def validate_payload(raw: Any) -> dict[str, Any]:
         if content:
             history.append({"role": item["role"], "content": content})
     return {"message": message, "mode": mode, "profile": profile, "history": history}
+
+
+def _supabase_json(path: str, token: str, method: str = "GET", payload: Any = None) -> Any:
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request = Request(SUPABASE_URL + path, data=body, method=method, headers={
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urlopen(request, timeout=8) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        if exc.code in {401, 403}:
+            raise PermissionError("Din inloggning har gått ut. Logga in igen i appen.") from exc
+        raise PermissionError("Kunde inte verifiera PT-behörigheten.") from exc
+    except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise ConnectionError("Kunde inte verifiera inloggningen mot Supabase.") from exc
+
+
+def authorize_request(authorization: str, profile: dict[str, str]) -> str:
+    if not authorization.startswith("Bearer ") or len(authorization) < 32:
+        raise PermissionError("Giltig Supabase-inloggning krävs.")
+    token = authorization[7:].strip()
+    user = _supabase_json("/auth/v1/user", token)
+    user_id = str(user.get("id", "")) if isinstance(user, dict) else ""
+    client_id = profile.get("clientId", "")
+    if not user_id or not client_id:
+        raise PermissionError("PT/admin och vald klient krävs.")
+    clients = _supabase_json("/rest/v1/rpc/pt_clients", token, "POST", {})
+    if not isinstance(clients, list) or client_id not in {str(row.get("id", "")) for row in clients if isinstance(row, dict)}:
+        raise PermissionError("Du har inte PT-behörighet för den valda klienten.")
+    now = time.monotonic()
+    recent = [stamp for stamp in _requests_by_user.get(user_id, []) if now - stamp < RATE_WINDOW]
+    if len(recent) >= RATE_LIMIT:
+        raise PermissionError("För många AI-anrop. Vänta en minut och försök igen.")
+    recent.append(now)
+    _requests_by_user[user_id] = recent
+    return user_id
 
 
 def build_prompt(data: dict[str, Any]) -> str:
@@ -321,6 +369,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        origin = self.headers.get("Origin", "")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         super().end_headers()
 
     def _json(self, status: int, payload: dict[str, Any]) -> None:
@@ -336,7 +390,18 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"status": "ok", "version": VERSION, "agent": AGENT,
                              "model": LOCAL_MODEL, "storage": "browser-only conversation and drafts"})
             return
+        if self.headers.get("Host", "").split(":", 1)[0].lower() == "ai.joachimkantola.se":
+            self._json(404, {"error": "Endast JKPT AI-API är tillgängligt här."})
+            return
         super().do_GET()
+
+    def do_OPTIONS(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin not in ALLOWED_ORIGINS:
+            self._json(403, {"error": "Otillåtet ursprung."})
+            return
+        self.send_response(204)
+        self.end_headers()
 
     def do_POST(self) -> None:
         if urlparse(self.path).path != "/api/coach":
@@ -349,7 +414,12 @@ class Handler(SimpleHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Ogiltig storlek på begäran.")
             data = validate_payload(json.loads(self.rfile.read(length).decode("utf-8")))
+            authorize_request(self.headers.get("Authorization", ""), data["profile"])
             self._json(200, parse_output(data, run_agent(build_prompt(data))))
+        except PermissionError as exc:
+            self._json(403, {"error": str(exc)})
+        except ConnectionError as exc:
+            self._json(503, {"error": str(exc)})
         except (ValueError, json.JSONDecodeError) as exc:
             self._json(400, {"error": str(exc)})
         except subprocess.TimeoutExpired:

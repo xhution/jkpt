@@ -30,6 +30,17 @@ class PayloadTests(unittest.TestCase):
         self.assertNotIn("admin", result["profile"])
         self.assertEqual(len(result["history"]), 8)
 
+    @patch("server._supabase_json")
+    def test_online_authorization_requires_pt_access_to_selected_client(self, supabase):
+        server._requests_by_user.clear()
+        supabase.side_effect = [{"id": "coach-1"}, [{"id": "client-1"}]]
+        user_id = server.authorize_request("Bearer " + "a" * 40, {"clientId": "client-1"})
+        self.assertEqual(user_id, "coach-1")
+        server._requests_by_user.clear()
+        supabase.side_effect = [{"id": "coach-1"}, [{"id": "another-client"}]]
+        with self.assertRaisesRegex(PermissionError, "inte PT-behörighet"):
+            server.authorize_request("Bearer " + "b" * 40, {"clientId": "client-1"})
+
     def test_rejects_short_large_and_unknown_mode(self):
         with self.assertRaises(ValueError):
             server.validate_payload({"message": "x"})
@@ -168,6 +179,8 @@ class InstallationTests(unittest.TestCase):
         self.assertIn('id="aiclient"', app)
         self.assertIn("AICTX.data={state:st", app)
         self.assertIn("Skapa kost- och träningsutkast", app)
+        self.assertIn("'Authorization':`Bearer ${token}`", app)
+        self.assertIn("clientId:AICTX.id", app)
 
 
 if __name__ == "__main__":
