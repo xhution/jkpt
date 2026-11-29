@@ -2181,7 +2181,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tpn')
 const AIKEY='jkpt.ai.coach.v1',AIDRAFTS='jkpt.ai.pending-drafts.v1';
 let AI=lsGet(AIKEY,{messages:[],draft:null,busy:false,health:null});AI.busy=false;
 const aiLocal=()=>['127.0.0.1','localhost','::1'].includes(location.hostname)&&location.port==='4178';
-function aiTodayCard(){if(isCoach()||(PROF&&PROF.role==='leader'))return '';
+function aiTodayCard(){if(PROF&&PROF.role==='leader')return '';
   return `<button class="card tcard aicard" data-act="aiopen"><span class="lbl">Lokal AI-coach</span><strong>Fråga om träning och kost</strong><span class="mut sm">Använder din profil och dina senaste pass. Programutkast måste godkännas av Joachim.</span></button>`}
 function aiProfile(){const P=S.myprof||{},bw=(S.bw||[]).slice().sort((a,b)=>String(a.d).localeCompare(String(b.d))),mat=(S.mat||[]).slice().sort((a,b)=>String(a.d).localeCompare(String(b.d)));
   const logs=H.slice(0,8).map(s=>`${fdate(s.date)}: ${s.name}, ${s.dur||0} min, ${s.items.map(it=>`${EX(it.ex).n} ${summ(EX(it.ex).t,it.sets)}`).join('; ')}`).join('\n');
@@ -2210,7 +2210,7 @@ function applyTabs(){const al=tabsFor(),nav=document.querySelector('.tabs');if(!
   nav.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;nav.hidden=n<=1;document.body.classList.toggle('notabs',n<=1)}
 function render(){
   if(!VIEWS[tab])tab='idag';
-  {const al=tabsFor();const extra=(tab==='pt'&&isCoach())||(tab==='kost'&&al.includes('kost'))||(tab==='chat'&&!!ME&&!(PROF&&PROF.role==='leader'))||(tab==='ai'&&!isCoach()&&!(PROF&&PROF.role==='leader'));if(!al.includes(tab)&&!extra)tab=al[0]}
+  {const al=tabsFor();const extra=(tab==='pt'&&isCoach())||(tab==='kost'&&al.includes('kost'))||(tab==='chat'&&!!ME&&!(PROF&&PROF.role==='leader'))||(tab==='ai'&&!(PROF&&PROF.role==='leader'));if(!al.includes(tab)&&!extra)tab=al[0]}
   applyTabs();
   ro.disconnect();
   $('#ttl').textContent=tab==='idag'&&S.active?'Träning':TITLES[tab];

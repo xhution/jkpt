@@ -85,6 +85,13 @@ class InstallationTests(unittest.TestCase):
         self.assertTrue(Path(powershell).is_file())
         self.assertTrue(Path(opencode).is_file())
 
+    def test_ai_is_available_to_coach_and_admin_but_not_team_leader(self):
+        app = server.APP_DIR.joinpath("index.html").read_text(encoding="utf-8")
+        self.assertIn("function aiTodayCard(){if(PROF&&PROF.role==='leader')return '';", app)
+        self.assertIn("(tab==='ai'&&!(PROF&&PROF.role==='leader'))", app)
+        self.assertNotIn("function aiTodayCard(){if(isCoach()", app)
+        self.assertNotIn("(tab==='ai'&&!isCoach()", app)
+
 
 if __name__ == "__main__":
     unittest.main()
