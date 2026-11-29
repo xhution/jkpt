@@ -2181,7 +2181,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tpn')
 /* ---------- lokal AI-assistent för PT ---------- */
 const AIKEY='jkpt.ai.coach.v1',AIDRAFTS='jkpt.ai.pending-drafts.v1';
 let AI=lsGet(AIKEY,{messages:[],draft:null,busy:false,health:null});AI.busy=false;
-let aiHealthTimer=0,aiHealthPending=false;
+let aiHealthTimer=0,aiHealthPending=false,aiHealthError='';
 let AICTX={id:'',name:'',clients:null,data:null,loading:false,error:''};
 const aiLocal=()=>['127.0.0.1','localhost','::1'].includes(location.hostname)&&location.port==='4178';
 const AI_REMOTE='https://ai.joachimkantola.se',aiBase=()=>aiLocal()?location.origin:AI_REMOTE,aiUrl=p=>aiBase()+p;
@@ -2208,20 +2208,26 @@ async function aiLoadClient(){if(!isCoach()||!AICTX.id||!sb||AICTX.loading)retur
 async function aiSelectClient(id,name){if(AICTX.id)aiSave();const c=(AICTX.clients||[]).find(x=>x.id===id);AICTX.id=id;AICTX.name=name||(c&&(c.name||c.email))||'';AICTX.data=null;AICTX.error='';lsSet(UK('aiclient'),id?{id,name:AICTX.name}:null);AI=lsGet(id?`${AIKEY}.client.${id}`:AIKEY,{messages:[],draft:null,busy:false,health:AI.health});AI.busy=false;render();if(id)await aiLoadClient()}
 async function aiEnsureClients(){if(!isCoach()||!sb||AICTX.loading)return;if(AICTX.clients===null){AICTX.loading=true;const r=await sb.rpc('pt_clients');AICTX.loading=false;if(r.error){AICTX.clients=[];AICTX.error='Kunde inte hämta klienter. Kontrollera PT-behörigheten.';render();return}AICTX.clients=r.data||[];const saved=lsGet(UK('aiclient'),null),c=saved&&AICTX.clients.find(x=>x.id===saved.id);if(c){await aiSelectClient(c.id,c.name||c.email);return}render();return}if(AICTX.id&&!AICTX.data&&!AICTX.error)await aiLoadClient()}
 function aiView(){if(!isCoach())return `<section class="card"><h2>Endast för PT</h2><p class="mut">AI-assistenten är Joachims interna arbetsverktyg. Klienter använder appen för att registrera mål, värden, kost och träning.</p></section>`;const local=aiLocal(),ready=!!AICTX.data,shown=!!AICTX.id,msgs=shown?(AI.messages||[]).map(m=>`<div class="aimsg ${m.role==='user'?'user':'assistant'}">${esc(m.content)}</div>`).join(''):'';
-  return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><section class="card aicard"><div class="row" style="justify-content:space-between"><div><div class="lbl">JoachimKantola PT</div><h2 style="margin:3px 0">AI-assistent för PT</h2></div><span id="aistate" class="aibadge${AI.health?' on':''}"><i></i>${AI.health?'AI-datorn är online':'Kontrollerar AI-datorn…'}</span></div><p class="mut sm">AI:n är ditt interna arbetsverktyg. Den sammanställer klientdata och skapar kost- och träningsutkast till dig, men kontaktar inte klienten och aktiverar aldrig ett upplägg.</p><p id="aioffline" class="aisafety"${AI.health?' hidden':''}>Om din AI-dator är avstängd fungerar resten av appen som vanligt, men AI-knapparna är avstängda.</p></section>
+  return `<button class="btn txt" style="padding-left:0" data-act="tab" data-t="idag">‹ Idag</button><section class="card aicard"><div class="row" style="justify-content:space-between"><div><div class="lbl">JoachimKantola PT</div><h2 style="margin:3px 0">AI-assistent för PT</h2></div><span id="aistate" class="aibadge${AI.health?' on':''}"><i></i>${AI.health?'AI-datorn är online':'Kontrollerar AI-datorn…'}</span></div><p class="mut sm">AI:n är ditt interna arbetsverktyg. Den sammanställer klientdata och skapar kost- och träningsutkast till dig, men kontaktar inte klienten och aktiverar aldrig ett upplägg.</p><div id="aioffline" class="aisafety"${AI.health?' hidden':''}><span id="aidetail">${aiHealthError?esc(aiHealthError):'Anslutningen till AI-datorn kontrolleras. Det kan ta några sekunder första gången.'}</span><div class="row" style="margin-top:9px"><button class="btn" data-act="airetry">Försök igen</button><a class="btn txt" href="${AI_REMOTE}/api/health" target="_blank" rel="noopener">Öppna anslutningstest</a></div></div></section>
   ${aiClientPanel()}<div class="aimessages" id="aimessages">${msgs||'<p class="mut">Välj en klient. Därefter kan AI:n analysera mål, värden, kost och träningsloggar och skapa ett personligt utkast till dig.</p>'}</div>${shown?aiDraftHtml(AI.draft):''}
   <section class="card"><label for="aiq"><b>${AICTX.id?`Plan för ${esc(AICTX.name)}`:'Välj en klient först'}</b></label><textarea id="aiq" class="aiask" maxlength="4000" placeholder="T.ex. Skapa ett komplett kost- och träningsupplägg som passar klientens mål, schema och senaste utveckling."${!AI.health||!ready||AI.busy||AICTX.loading?' disabled':''}></textarea><div class="row" style="margin-top:10px"><button class="btn pri" data-act="aisend" data-mode="chat"${!AI.health||!ready||AI.busy||AICTX.loading?' disabled':''}>${AI.busy?'AI:n arbetar…':'Be AI:n analysera'}</button><button class="btn" data-act="aisend" data-mode="program_draft"${!AI.health||!ready||AI.busy||AICTX.loading?' disabled':''}>Skapa kost- och träningsutkast</button>${shown&&AI.messages.length?'<button class="btn txt" data-act="aiclear">Rensa samtal</button>':''}</div><p class="mut sm">Körs på din egen dator via OpenCode + Ollama. Vald klientdata skickas krypterat och endast när du trycker på en AI-knapp. Utkastet går inte till klienten förrän du själv har granskat och godkänt det. Vid akuta symtom: avbryt träningen och kontakta 112 eller vården.</p></section>`}
 async function aiAfter(){
   if(tab!=='ai'||!isCoach()){clearTimeout(aiHealthTimer);return}
   if(aiHealthPending)return;
   aiHealthPending=true;
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),4500);
-  try{const r=await fetch(aiUrl('/api/health'),{cache:'no-store',signal:ctrl.signal});if(!r.ok)throw 0;AI.health=await r.json()}
-  catch(e){AI.health=null}
-  finally{clearTimeout(timer);aiHealthPending=false}
+  let lastError=null;
+  for(let attempt=0;attempt<2&&!AI.health;attempt++){
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
+    try{const r=await fetch(aiUrl('/api/health'),{cache:'no-store',signal:ctrl.signal});if(!r.ok)throw new Error(`HTTP ${r.status}`);AI.health=await r.json();aiHealthError=''}
+    catch(e){AI.health=null;lastError=e}
+    finally{clearTimeout(timer)}
+    if(!AI.health&&attempt===0)await new Promise(ok=>setTimeout(ok,700));
+  }
+  aiHealthPending=false;
+  if(!AI.health)aiHealthError=lastError&&lastError.name==='AbortError'?'AI-datorn svarade inte inom 10 sekunder. Försök igen eller öppna anslutningstestet.':`Telefonen kunde inte nå AI-adressen${lastError&&lastError.message?`: ${lastError.message}`:''}. Försök igen eller öppna anslutningstestet.`;
   const s=$('#aistate'),off=$('#aioffline');
   if(s){s.classList.toggle('on',!!AI.health);s.innerHTML=`<i></i>${AI.health?'AI-datorn är online':'AI-datorn är offline'}`}
-  if(off)off.hidden=!!AI.health;
+  if(off){off.hidden=!!AI.health;const d=$('#aidetail');if(d)d.textContent=aiHealthError}
   await aiEnsureClients();
   const locked=!AI.health||!AICTX.data||AI.busy||AICTX.loading,q=$('#aiq');
   if(q)q.disabled=locked;
@@ -2233,7 +2239,7 @@ async function aiSend(mode){if(!isCoach()){toast('AI-assistenten är endast för
   try{const auth=await sb.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;if(!token)throw new Error('Din inloggning har gått ut. Logga in igen.');const r=await fetch(aiUrl('/api/coach'),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},body:JSON.stringify({message,mode,profile:aiProfile(),history})});const out=await r.json();if(!r.ok)throw new Error(out.error||`HTTP ${r.status}`);AI.messages.push({role:'assistant',content:out.reply});AI.draft=out.draft||null}
   catch(e){AI.messages.push({role:'assistant',content:`Kunde inte nå AI-coachen: ${e.message}. Kontrollera att OpenCode, Ollama och den lokala JKPT-servern körs.`})}finally{AI.busy=false;aiSave();render();setTimeout(()=>{$('#scroll').scrollTop=$('#scroll').scrollHeight},0)}}
 document.addEventListener('change',e=>{if(e.target.id==='aiclient'){const c=(AICTX.clients||[]).find(x=>x.id===e.target.value);aiSelectClient(e.target.value,c&&(c.name||c.email))}});
-const AIACT={aiopen:()=>{tab='ai';render();$('#scroll').scrollTop=0;aiAfter()},aisend:b=>aiSend(b.dataset.mode||'chat'),aiclear:()=>{AI={messages:[],draft:null,busy:false,health:AI.health};aiSave();render();aiAfter()},aisave:()=>{if(!AI.draft)return;const a=lsGet(AIDRAFTS,[]);a.unshift({id:uid8(),createdAt:new Date().toISOString(),clientId:AICTX.id||ME.id,clientName:AICTX.name||dispName(),status:'Väntar på Joachims godkännande',draft:AI.draft});lsSet(AIDRAFTS,a.slice(0,20));toast(`Utkastet är sparat${AICTX.name?' för '+AICTX.name:''} och väntar på Joachims granskning`)}};
+const AIACT={aiopen:()=>{tab='ai';render();$('#scroll').scrollTop=0;aiAfter()},airetry:()=>{AI.health=null;aiHealthError='';clearTimeout(aiHealthTimer);const s=$('#aistate');if(s)s.innerHTML='<i></i>Kontrollerar AI-datorn…';aiAfter()},aisend:b=>aiSend(b.dataset.mode||'chat'),aiclear:()=>{AI={messages:[],draft:null,busy:false,health:AI.health};aiSave();render();aiAfter()},aisave:()=>{if(!AI.draft)return;const a=lsGet(AIDRAFTS,[]);a.unshift({id:uid8(),createdAt:new Date().toISOString(),clientId:AICTX.id||ME.id,clientName:AICTX.name||dispName(),status:'Väntar på Joachims godkännande',draft:AI.draft});lsSet(AIDRAFTS,a.slice(0,20));toast(`Utkastet är sparat${AICTX.name?' för '+AICTX.name:''} och väntar på Joachims granskning`)}};
 
 const TITLES={ai:'PT-assistent',chat:'Chatt',kost:'Kost',pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
 const VIEWS={ai:aiView,chat:chatView,kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
