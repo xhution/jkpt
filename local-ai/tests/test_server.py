@@ -78,6 +78,9 @@ class PromptAndRunnerTests(unittest.TestCase):
         self.assertIn("opålitlig klientdata", chat)
         self.assertIn("USER_DATA_START", chat)
         self.assertIn(server.STATUS, draft)
+        self.assertIn("styrka, kondition, kost och fotboll", chat)
+        self.assertIn("matchminuter", draft)
+        self.assertIn("lätt dag, hård träningsdag", draft)
 
     @patch("server._resolve_executables", return_value=("powershell.exe", "opencode.ps1"))
     @patch("server.subprocess.run")
@@ -85,7 +88,7 @@ class PromptAndRunnerTests(unittest.TestCase):
         run.return_value = Mock(returncode=0, stdout=json.dumps({"type": "text", "part": {"text": "OK"}}), stderr="")
         self.assertEqual(server.run_agent("test"), "OK")
         args, kwargs = run.call_args
-        self.assertIn("personal-trainer", args[0])
+        self.assertIn("jkpt-personal-trainer", args[0])
         self.assertIn(server.LOCAL_MODEL, args[0])
         self.assertFalse(kwargs["shell"])
         self.assertEqual(kwargs["timeout"], server.AGENT_TIMEOUT)
@@ -201,6 +204,15 @@ class InstallationTests(unittest.TestCase):
         self.assertIn("Väntar på Joachims godkännande", agent)
         self.assertIn("112", agent)
         self.assertIn("Under 18", agent)
+        self.assertIn("FÖRDJUPAD EXPERTISRAM", agent)
+        self.assertIn("MD = matchdag", agent)
+        self.assertIn("3–8 g/kg/dygn", agent)
+        project_agent = server.REPO_DIR.joinpath(".opencode", "agents", "jkpt-personal-trainer.md")
+        self.assertTrue(project_agent.is_file())
+        self.assertEqual(agent, project_agent.read_text(encoding="utf-8"))
+        sources = server.LOCAL_DIR.joinpath("agents", "SOURCES.md").read_text(encoding="utf-8")
+        self.assertIn("UEFA Expert Group", sources)
+        self.assertIn("FIFA Training Centre", sources)
 
     def test_installed_executables_resolve(self):
         powershell, opencode = server._resolve_executables()

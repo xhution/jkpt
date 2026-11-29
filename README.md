@@ -21,7 +21,7 @@ Krav: Windows, Python 3, OpenCode, Ollama och modellen `gemma4:12b`.
 
 AI-assistenten är endast ett internt arbetsverktyg för PT/admin och visas inte för klienter. Du väljer först klient i AI-vyn, eller öppnar **Mina klienter**, väljer en person och trycker **Skapa AI-plan**. AI:n sammanställer klientens mål, profil, skador/begränsningar, vikttrend, mått, matdagbok, schema, senaste pass och aktiva planer. Knappen **Skapa kost- och träningsutkast** skapar ett kombinerat personligt underlag till Joachim. Viktig information som saknas blir kompletterande frågor i stället för påhittade värden. AI-historiken sparas separat per klient. Inget skickas till klienten eller aktiveras utan Joachims granskning och godkännande.
 
-Servern binder endast till `127.0.0.1:4178`. Den serverar den riktiga `app/`-katalogen och vidarebefordrar AI-frågor till OpenCode-agenten `personal-trainer` med den lokala Ollama-modellen. Appdata skickas först när användaren trycker på en AI-knapp. Samtal och sparade AI-utkast lagras i den lokala webbläsaren; AI:n aktiverar aldrig ett program automatiskt.
+Servern binder endast till `127.0.0.1:4178`. Den serverar den riktiga `app/`-katalogen och vidarebefordrar AI-frågor till den projektspecifika OpenCode-agenten `jkpt-personal-trainer` med den lokala Ollama-modellen. Agenten har en underhållen expertisram för styrka, hypertrofi, kondition, kost och fotboll utan att påverkas av globala agentöverskrivningar. Appdata skickas först när användaren trycker på en AI-knapp. Samtal och sparade AI-utkast lagras i den lokala webbläsaren; AI:n aktiverar aldrig ett program automatiskt.
 
 ### AI online när datorn är igång
 
