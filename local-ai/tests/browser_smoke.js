@@ -8,8 +8,12 @@ const marker = /render\(\);setSync\('wait'\);\r?\nboot\(\);/;
 const harness = `
 ME={id:'client-1',email:'client@test.local'};
 PROF={id:'client-1',name:'Testklient',role:'client'};
+PT={progs:[
+  {id:'training-1',kind:'training',title:'Mitt träningsprogram',coach_name:'Joachim',data:{days:[{n:'Helkropp',wd:'0',items:[{ex:'squat',s:3,r:'8-10',kg:'40'}]}]}},
+  {id:'diet-1',kind:'diet',title:'Mitt kostschema',coach_name:'Joachim',data:{kcal:'2100',prot:'130',meals:[{n:'Frukost',t:'Gröt och kvarg',items:[]}]}}
+],cmts:[]};
 const auth=document.querySelector('#auth');if(auth)auth.hidden=true;document.body.classList.remove('locked');
-window.CLIENT_TEST={goAi:()=>{tab='ai';render();return tab}};
+window.CLIENT_TEST={goAi:()=>{tab='ai';render();return tab},goCost:()=>{tab='kost';render()}};
 render();setSync('ok');
 `;
 if (!marker.test(html)) throw new Error("Testmarkören saknas i appen");
@@ -31,6 +35,13 @@ let browser;
   const response = await page.goto("http://127.0.0.1:4178/client-test", { waitUntil: "networkidle" });
   await page.waitForTimeout(300);
   const aiCards = await page.locator('[data-act="aiopen"]').count();
+  const homeTrainingPdf = await page.getByRole('button', { name: 'Träningsprogram', exact: true }).count();
+  const homeDietPdf = await page.getByRole('button', { name: 'Kostschema', exact: true }).count();
+  await page.evaluate(() => window.CLIENT_TEST.goCost());
+  const costTabPdf = await page.getByRole('button', { name: 'Ladda ner kostschema som PDF', exact: true }).count();
+  await page.getByRole('button', { name: 'Ladda ner kostschema som PDF', exact: true }).click();
+  await page.waitForFunction(() => window.__lastPdf && window.__lastPdf.length > 100);
+  const costPdfGenerated = await page.evaluate(() => String.fromCharCode(...window.__lastPdf.slice(0, 4)) === '%PDF');
   const directRoute = await page.evaluate(() => window.CLIENT_TEST.goAi());
   const ptAssistantText = await page.getByText("AI-assistent för PT", { exact: true }).count();
   const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -44,9 +55,9 @@ let browser;
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await page.screenshot({ path: path.join(results, "jkpt-client-no-ai-mobile.png"), fullPage: true });
 
-  if (response.status() !== 200 || aiCards !== 0 || mobileAiCards !== 0 || directRoute === "ai" || ptAssistantText !== 0 || desktopOverflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
-    throw new Error(JSON.stringify({ http: response.status(), aiCards, mobileAiCards, directRoute, ptAssistantText, desktopOverflow, mobileOverflow, consoleErrors, pageErrors, failedRequests }));
+  if (response.status() !== 200 || aiCards !== 0 || mobileAiCards !== 0 || directRoute === "ai" || ptAssistantText !== 0 || homeTrainingPdf !== 1 || homeDietPdf !== 1 || costTabPdf !== 1 || !costPdfGenerated || desktopOverflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
+    throw new Error(JSON.stringify({ http: response.status(), aiCards, mobileAiCards, directRoute, ptAssistantText, homeTrainingPdf, homeDietPdf, costTabPdf, costPdfGenerated, desktopOverflow, mobileOverflow, consoleErrors, pageErrors, failedRequests }));
   }
-  console.log(JSON.stringify({ http: response.status(), clientAiHidden: true, directRouteBlocked: true, desktopOverflow, mobileOverflow, consoleErrors, pageErrors }));
+  console.log(JSON.stringify({ http: response.status(), clientAiHidden: true, directRouteBlocked: true, homeTrainingPdf, homeDietPdf, costTabPdf, costPdfGenerated, desktopOverflow, mobileOverflow, consoleErrors, pageErrors }));
   await browser.close(); browser = null;
 })().catch(async error => { console.error(error); if (browser) await browser.close(); process.exitCode = 1; });
