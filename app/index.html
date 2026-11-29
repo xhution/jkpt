@@ -6,8 +6,8 @@
 <title>JoachimKantola PT</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png">
+<link rel="icon" href="icon-192-v2.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2850,7 +2850,7 @@ const WIN={'‹':139,'›':155,'€':128,'‚':130,'„':132,'…':133,'‘':145
 const pdfStr=t=>{let o='';for(const ch of String(t==null?'':t)){let c=ch.codePointAt(0);if(WIN[ch])c=WIN[ch];else if(c>255||(c>126&&c<160))continue;
   if(c===40||c===41||c===92)o+='\\'+ch;else if(c<32)o+=' ';else if(c>126)o+='\\'+c.toString(8).padStart(3,'0');else o+=ch}return o};
 let PDFLOGO=null;
-function pdfLogoPrep(){if(PDFLOGO)return;const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=320;const x=c.getContext('2d');x.fillStyle='#0a0a0a';x.fillRect(0,0,320,320);x.drawImage(im,0,0,320,320);PDFLOGO=atob(c.toDataURL('image/jpeg',0.92).split(',')[1])}catch(e){}};im.src='icon-512.png'}
+function pdfLogoPrep(){if(PDFLOGO)return;const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=320;const x=c.getContext('2d');x.fillStyle='#0a0a0a';x.fillRect(0,0,320,320);x.drawImage(im,0,0,320,320);PDFLOGO=atob(c.toDataURL('image/jpeg',0.92).split(',')[1])}catch(e){}};im.src='icon-512-v2.png'}
 const MCV=document.createElement('canvas').getContext('2d');
 class Pdf{
   constructor(title){this.title=title;this.pages=[];this.y=0;this.useLogo=false}
