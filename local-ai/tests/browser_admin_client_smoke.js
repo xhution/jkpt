@@ -121,7 +121,7 @@ let browser;
     refreshedSession: await page.evaluate(() => window.TEST_REFRESH_CALLS === 1),
     refreshedAuthorization: postedAuthorization === 'Bearer refreshed-access-token',
     approvedTraining: !!(newTraining && newTraining.active && newTraining.data.days[0].items[0].ex === 'squat'),
-    approvedDiet: !!(newDiet && newDiet.active && newDiet.data.kcal === '2200' && newDiet.data.meals[0].t.includes('Gröt och kvarg')),
+    approvedDiet: !!(newDiet && newDiet.active && newDiet.data.kcal === '2200' && newDiet.data.meals[0].t.includes('Träningsenergi')),
     approvedDietWeek: !!(newDiet && newDiet.data.week && newDiet.data.week.length === 7 && newDiet.data.week.every(day => day.length >= 3 && day.every(meal => meal.items && meal.items.length))),
     approvedDietMacros: !!(newDiet && +newDiet.data.prot > 0 && +newDiet.data.kolh > 0 && +newDiet.data.fett > 0),
     approvedDraftRemoved,
