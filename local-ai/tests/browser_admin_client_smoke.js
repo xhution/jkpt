@@ -122,11 +122,13 @@ let browser;
     refreshedAuthorization: postedAuthorization === 'Bearer refreshed-access-token',
     approvedTraining: !!(newTraining && newTraining.active && newTraining.data.days[0].items[0].ex === 'squat'),
     approvedDiet: !!(newDiet && newDiet.active && newDiet.data.kcal === '2200' && newDiet.data.meals[0].t.includes('Gröt och kvarg')),
+    approvedDietWeek: !!(newDiet && newDiet.data.week && newDiet.data.week.length === 7 && newDiet.data.week.every(day => day.length >= 3 && day.every(meal => meal.items && meal.items.length))),
+    approvedDietMacros: !!(newDiet && +newDiet.data.prot > 0 && +newDiet.data.kolh > 0 && +newDiet.data.fett > 0),
     approvedDraftRemoved,
     archivedPrevious: annaPrograms.filter(p => ['p1','p2'].includes(p.id)).every(p => p.active === false), approvalMobileOverflow,
     workVisible, annaReply, nutrition, leakedReply, currentLabel, overflow, mobileOverflow, consoleErrors, unexpectedConsoleErrors, pageErrors,
   };
-  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || !result.retriedRejectedSession || !result.refreshedSession || !result.refreshedAuthorization || !result.approvedTraining || !result.approvedDiet || !result.approvedDraftRemoved || !result.archivedPrevious || approvalMobileOverflow > 1 || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || unexpectedConsoleErrors.length || pageErrors.length) {
+  if (result.clientName !== "Anna" || result.clientId !== "anna-1" || result.goal !== "muskler" || result.sex !== "kvinna" || result.height !== "170 cm" || !result.weightHistory.includes("68") || result.requestedByCoach !== "Ja, skriv underlaget till Joachim" || !result.retriedRejectedSession || !result.refreshedSession || !result.refreshedAuthorization || !result.approvedTraining || !result.approvedDiet || !result.approvedDietWeek || !result.approvedDietMacros || !result.approvedDraftRemoved || !result.archivedPrevious || approvalMobileOverflow > 1 || workVisible !== 1 || annaReply !== 1 || nutrition !== 1 || leakedReply !== 0 || currentLabel !== "Bo" || overflow > 1 || mobileOverflow > 1 || unexpectedConsoleErrors.length || pageErrors.length) {
     throw new Error(JSON.stringify(result));
   }
   console.log(JSON.stringify(result));

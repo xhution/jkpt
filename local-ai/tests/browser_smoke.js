@@ -10,10 +10,10 @@ ME={id:'client-1',email:'client@test.local'};
 PROF={id:'client-1',name:'Testklient',role:'client'};
 PT={progs:[
   {id:'training-1',kind:'training',title:'Mitt träningsprogram',coach_name:'Joachim',data:{days:[{n:'Helkropp',wd:'0',items:[{ex:'squat',s:3,r:'8-10',kg:'40'}]}]}},
-  {id:'diet-1',kind:'diet',title:'Mitt kostschema',coach_name:'Joachim',data:{kcal:'2100',prot:'130',meals:[{n:'Frukost',t:'Gröt och kvarg',items:[]}]}}
+  {id:'diet-1',kind:'diet',title:'Mitt kostschema',coach_name:'Joachim',data:{kcal:'2100',prot:'130',kolh:'250',fett:'65',week:Array.from({length:7},()=>[{n:'Frukost',dish:'Gröt och kvarg',t:'Ät i lugn takt',items:[{f:'havre',g:60},{f:'kvarg',g:200},{f:'blabar',g:100}]}]),meals:[{n:'Frukost',dish:'Gröt och kvarg',t:'Ät i lugn takt',items:[{f:'havre',g:60},{f:'kvarg',g:200},{f:'blabar',g:100}]}]}}
 ],cmts:[]};
 const auth=document.querySelector('#auth');if(auth)auth.hidden=true;document.body.classList.remove('locked');
-window.CLIENT_TEST={goAi:()=>{tab='ai';render();return tab},goCost:()=>{tab='kost';render()}};
+  window.CLIENT_TEST={goAi:()=>{tab='ai';render();return tab},goCost:()=>{tab='kost';render()},pdfStructure:()=>{const doc=pdfDiet(PT.progs.find(p=>p.kind==='diet'),'Testklient'),raw=doc.pages.flat().join(' ');return {pages:doc.pages.length,dayTotals:(raw.match(/totalt/g)||[]).length,weekdays:['Tisdag','Onsdag','Torsdag','Fredag'].every(day=>raw.includes(day)),macros:['Protein','Kolh.','Fett'].every(label=>raw.includes(label))}}};
 render();setSync('ok');
 `;
 if (!marker.test(html)) throw new Error("Testmarkören saknas i appen");
@@ -42,6 +42,12 @@ let browser;
   await page.getByRole('button', { name: 'Ladda ner kostschema som PDF', exact: true }).click();
   await page.waitForFunction(() => window.__lastPdf && window.__lastPdf.length > 100);
   const costPdfGenerated = await page.evaluate(() => String.fromCharCode(...window.__lastPdf.slice(0, 4)) === '%PDF');
+  if (process.env.JKPT_PDF_QA) {
+    const bytes = await page.evaluate(() => Array.from(window.__lastPdf));
+    fs.mkdirSync(path.dirname(process.env.JKPT_PDF_QA), { recursive: true });
+    fs.writeFileSync(process.env.JKPT_PDF_QA, Buffer.from(bytes));
+  }
+  const costPdfStructure = await page.evaluate(() => window.CLIENT_TEST.pdfStructure());
   const directRoute = await page.evaluate(() => window.CLIENT_TEST.goAi());
   const ptAssistantText = await page.getByText("AI-assistent för PT", { exact: true }).count();
   const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -55,9 +61,9 @@ let browser;
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await page.screenshot({ path: path.join(results, "jkpt-client-no-ai-mobile.png"), fullPage: true });
 
-  if (response.status() !== 200 || aiCards !== 0 || mobileAiCards !== 0 || directRoute === "ai" || ptAssistantText !== 0 || homeTrainingPdf !== 1 || homeDietPdf !== 1 || costTabPdf !== 1 || !costPdfGenerated || desktopOverflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
-    throw new Error(JSON.stringify({ http: response.status(), aiCards, mobileAiCards, directRoute, ptAssistantText, homeTrainingPdf, homeDietPdf, costTabPdf, costPdfGenerated, desktopOverflow, mobileOverflow, consoleErrors, pageErrors, failedRequests }));
+  if (response.status() !== 200 || aiCards !== 0 || mobileAiCards !== 0 || directRoute === "ai" || ptAssistantText !== 0 || homeTrainingPdf !== 1 || homeDietPdf !== 1 || costTabPdf !== 1 || !costPdfGenerated || costPdfStructure.pages < 2 || costPdfStructure.dayTotals !== 7 || !costPdfStructure.weekdays || !costPdfStructure.macros || desktopOverflow > 1 || mobileOverflow > 1 || consoleErrors.length || pageErrors.length) {
+    throw new Error(JSON.stringify({ http: response.status(), aiCards, mobileAiCards, directRoute, ptAssistantText, homeTrainingPdf, homeDietPdf, costTabPdf, costPdfGenerated, costPdfStructure, desktopOverflow, mobileOverflow, consoleErrors, pageErrors, failedRequests }));
   }
-  console.log(JSON.stringify({ http: response.status(), clientAiHidden: true, directRouteBlocked: true, homeTrainingPdf, homeDietPdf, costTabPdf, costPdfGenerated, desktopOverflow, mobileOverflow, consoleErrors, pageErrors }));
+  console.log(JSON.stringify({ http: response.status(), clientAiHidden: true, directRouteBlocked: true, homeTrainingPdf, homeDietPdf, costTabPdf, costPdfGenerated, costPdfStructure, desktopOverflow, mobileOverflow, consoleErrors, pageErrors }));
   await browser.close(); browser = null;
 })().catch(async error => { console.error(error); if (browser) await browser.close(); process.exitCode = 1; });
