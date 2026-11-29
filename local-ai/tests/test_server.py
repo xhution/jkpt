@@ -1,5 +1,6 @@
 import json
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -73,6 +74,24 @@ class PromptAndRunnerTests(unittest.TestCase):
         self.assertIn("personal-trainer", args[0])
         self.assertIn(server.LOCAL_MODEL, args[0])
         self.assertFalse(kwargs["shell"])
+
+
+class AsyncJobTests(unittest.TestCase):
+    @patch("server.run_agent", return_value="Jobbet är klart")
+    def test_job_completes_and_is_bound_to_session(self, _run):
+        server._jobs.clear()
+        data = server.validate_payload(coach_payload("Analysera klienten"))
+        authorization = "Bearer " + "a" * 64
+        job_id = server.create_job(data, authorization, "coach-1")
+        for _ in range(100):
+            result = server.get_job(job_id, authorization)
+            if result["status"] != "running":
+                break
+            time.sleep(0.01)
+        self.assertEqual(result["status"], "done")
+        self.assertEqual(result["result"]["reply"], "Jobbet är klart")
+        with self.assertRaises(PermissionError):
+            server.get_job(job_id, "Bearer " + "b" * 64)
 
 
 class DraftTests(unittest.TestCase):

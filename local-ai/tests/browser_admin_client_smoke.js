@@ -50,16 +50,20 @@ let browser;
   page.on("pageerror", error => pageErrors.push(String(error)));
   await page.route("http://127.0.0.1:4178/admin-test", route => route.fulfill({ status: 200, contentType: "text/html", body: html }));
   await page.route("**/api/health", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "ok", version: "1.1.0" }) }));
-  await page.route("**/api/coach", async route => {
-    posted = JSON.parse(route.request().postData());
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+  const completed = {
       mode: "program_draft", reply: "Personligt utkast skapat för Anna.",
       draft: { status: "Väntar på Joachims godkännande", title: "Annas personliga plan", summary: "Bygger på Annas mål och loggar.",
         sessions: [{ name: "Pass A", focus: "Styrka", exercises: [{ name: "Knäböj", sets: "3", reps: "6-8", load: "RIR 2", rest: "2 min", comment: "Utifrån senaste passet" }] }],
         nutrition: { dailyCalories: "2200 kcal", protein: "130 g", mealStructure: "Fyra måltider", meals: [{ name: "Frukost", suggestion: "Gröt och kvarg", purpose: "Träningsenergi" }] },
         questions: [], joachimReview: "Kontrollera belastning och energimål." }
-    }) });
+  };
+  await page.route("**/api/coach/jobs", async route => {
+    posted = JSON.parse(route.request().postData());
+    await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ status: "running", jobId: "a".repeat(32) }) });
   });
+  await page.route("**/api/coach/jobs/*", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ status: "done", result: completed })
+  }));
 
   await page.goto("http://127.0.0.1:4178/admin-test", { waitUntil: "domcontentloaded" });
   await page.locator('[data-act="aiopen"]').click();

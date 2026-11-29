@@ -2240,8 +2240,23 @@ async function aiAfter(){
   aiHealthTimer=setTimeout(aiAfter,AI.health?30000:5000);
 }
 async function aiSend(mode){if(!isCoach()){toast('AI-assistenten är endast för PT/admin');return}if(!AICTX.data){toast('Välj en klient och vänta tills underlaget är laddat');return}const q=$('#aiq'),message=(q&&q.value||'').trim();if(message.length<3){toast('Skriv en fråga först');return}const history=(AI.messages||[]).slice(-8);AI.messages.push({role:'user',content:message});AI.busy=true;AI.draft=null;aiSave();render();
-  try{const auth=await sb.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;if(!token)throw new Error('Din inloggning har gått ut. Logga in igen.');const r=await fetch(aiUrl('/api/coach'),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},body:JSON.stringify({message,mode,profile:aiProfile(),history})});const out=await r.json();if(!r.ok)throw new Error(out.error||`HTTP ${r.status}`);AI.messages.push({role:'assistant',content:out.reply});AI.draft=out.draft||null}
-  catch(e){AI.messages.push({role:'assistant',content:`Kunde inte nå AI-coachen: ${e.message}. Kontrollera att OpenCode, Ollama och den lokala JKPT-servern körs.`})}finally{AI.busy=false;aiSave();render();setTimeout(()=>{$('#scroll').scrollTop=$('#scroll').scrollHeight},0)}}
+  try{
+    const auth=await sb.auth.getSession(),token=auth&&auth.data&&auth.data.session&&auth.data.session.access_token;if(!token)throw new Error('Din inloggning har gått ut. Logga in igen.');
+    const headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`},jobBase=aiBase();
+    const r=await fetch(jobBase+'/api/coach/jobs',{method:'POST',headers,body:JSON.stringify({message,mode,profile:aiProfile(),history})});const started=await r.json();if(!r.ok||!started.jobId)throw new Error(started.error||`HTTP ${r.status}`);
+    let out=null,lastPollError=null;
+    for(let attempt=0;attempt<180&&!out;attempt++){
+      await new Promise(ok=>setTimeout(ok,2000));
+      const bases=[jobBase,AI_FALLBACK,AI_REMOTE].filter((v,i,a)=>a.indexOf(v)===i);
+      for(const base of bases){
+        try{const p=await fetch(base+'/api/coach/jobs/'+started.jobId,{headers:{'Authorization':`Bearer ${token}`},cache:'no-store'}),state=await p.json();if(!p.ok&&p.status!==202)throw new Error(state.error||`HTTP ${p.status}`);if(state.status==='failed')throw new Error(state.error||'AI-jobbet misslyckades');if(state.status==='done'){out=state.result;aiRemoteBase=base;break}lastPollError=null;break}
+        catch(e){lastPollError=e}
+      }
+    }
+    if(!out)throw new Error(lastPollError&&lastPollError.message||'AI-jobbet blev inte klart inom sex minuter');
+    AI.messages.push({role:'assistant',content:out.reply});AI.draft=out.draft||null
+  }
+  catch(e){AI.messages.push({role:'assistant',content:`AI-jobbet kunde inte slutföras: ${e.message}. Försök igen; ett påbörjat jobb fortsätter på AI-datorn även om mobilanslutningen växlar.`})}finally{AI.busy=false;aiSave();render();setTimeout(()=>{$('#scroll').scrollTop=$('#scroll').scrollHeight},0)}}
 document.addEventListener('change',e=>{if(e.target.id==='aiclient'){const c=(AICTX.clients||[]).find(x=>x.id===e.target.value);aiSelectClient(e.target.value,c&&(c.name||c.email))}});
 const AIACT={aiopen:()=>{tab='ai';render();$('#scroll').scrollTop=0;aiAfter()},airetry:()=>{AI.health=null;aiHealthError='';clearTimeout(aiHealthTimer);const s=$('#aistate');if(s)s.innerHTML='<i></i>Kontrollerar AI-datorn…';aiAfter()},aisend:b=>aiSend(b.dataset.mode||'chat'),aiclear:()=>{AI={messages:[],draft:null,busy:false,health:AI.health};aiSave();render();aiAfter()},aisave:()=>{if(!AI.draft)return;const a=lsGet(AIDRAFTS,[]);a.unshift({id:uid8(),createdAt:new Date().toISOString(),clientId:AICTX.id||ME.id,clientName:AICTX.name||dispName(),status:'Väntar på Joachims godkännande',draft:AI.draft});lsSet(AIDRAFTS,a.slice(0,20));toast(`Utkastet är sparat${AICTX.name?' för '+AICTX.name:''} och väntar på Joachims granskning`)}};
 

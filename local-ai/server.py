@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import re
 import shutil
 import subprocess
+import threading
 import time
+import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -15,7 +19,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-HOST, PORT, VERSION = "127.0.0.1", 4178, "1.3.0"
+HOST, PORT, VERSION = "127.0.0.1", 4178, "1.4.0"
 LOCAL_DIR = Path(__file__).resolve().parent
 REPO_DIR = LOCAL_DIR.parent
 APP_DIR = REPO_DIR / "app"
@@ -30,6 +34,8 @@ ALLOWED_ORIGINS = {"https://joachimkantola.se", "https://www.joachimkantola.se",
                    "http://127.0.0.1:4178", "http://localhost:4178"}
 RATE_LIMIT, RATE_WINDOW = 12, 60.0
 _requests_by_user: dict[str, list[float]] = {}
+_jobs: dict[str, dict[str, Any]] = {}
+_jobs_lock = threading.Lock()
 ALLOWED_PROFILE_FIELDS = {
     "ageGroup", "sex", "height", "experience", "goal", "bodyWeight", "schedule", "equipment",
     "foodPreferences", "limitations", "trainingLogs", "measurements", "nutritionPlan",
@@ -101,6 +107,51 @@ def authorize_request(authorization: str, profile: dict[str, str]) -> str:
     recent.append(now)
     _requests_by_user[user_id] = recent
     return user_id
+
+
+def _token_hash(authorization: str) -> str:
+    if not authorization.startswith("Bearer ") or len(authorization) < 32:
+        raise PermissionError("Giltig Supabase-inloggning krävs.")
+    return hashlib.sha256(authorization.encode("utf-8")).hexdigest()
+
+
+def _run_job(job_id: str, data: dict[str, Any]) -> None:
+    try:
+        result = parse_output(data, run_agent(build_prompt(data)))
+        update = {"status": "done", "result": result}
+    except subprocess.TimeoutExpired:
+        update = {"status": "failed", "error": "AI-coachen tog för lång tid på sig."}
+    except Exception as exc:
+        update = {"status": "failed", "error": f"AI-coachen kunde inte svara: {exc}"}
+    with _jobs_lock:
+        if job_id in _jobs:
+            _jobs[job_id].update(update)
+
+
+def create_job(data: dict[str, Any], authorization: str, user_id: str) -> str:
+    now = time.time()
+    with _jobs_lock:
+        expired = [key for key, value in _jobs.items() if now - float(value.get("created", 0)) > 900]
+        for key in expired:
+            _jobs.pop(key, None)
+        job_id = uuid.uuid4().hex
+        _jobs[job_id] = {"status": "running", "created": now, "userId": user_id,
+                         "tokenHash": _token_hash(authorization)}
+    threading.Thread(target=_run_job, args=(job_id, data), daemon=True,
+                     name=f"jkpt-ai-{job_id[:8]}").start()
+    return job_id
+
+
+def get_job(job_id: str, authorization: str) -> dict[str, Any]:
+    supplied_hash = _token_hash(authorization)
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        if not job or time.time() - float(job.get("created", 0)) > 900:
+            raise ValueError("AI-jobbet finns inte längre. Starta ett nytt utkast.")
+        if not hmac.compare_digest(str(job.get("tokenHash", "")), supplied_hash):
+            raise PermissionError("Du har inte behörighet till det här AI-jobbet.")
+        return {key: value for key, value in job.items()
+                if key not in {"created", "userId", "tokenHash"}}
 
 
 def build_prompt(data: dict[str, Any]) -> str:
@@ -386,9 +437,22 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        if urlparse(self.path).path == "/api/health":
+        path = urlparse(self.path).path
+        if path == "/api/health":
             self._json(200, {"status": "ok", "version": VERSION, "agent": AGENT,
                              "model": LOCAL_MODEL, "storage": "browser-only conversation and drafts"})
+            return
+        if path.startswith("/api/coach/jobs/"):
+            try:
+                job_id = path.rsplit("/", 1)[-1]
+                if not re.fullmatch(r"[0-9a-f]{32}", job_id):
+                    raise ValueError("Ogiltigt AI-jobb.")
+                job = get_job(job_id, self.headers.get("Authorization", ""))
+                self._json(200 if job["status"] != "running" else 202, job)
+            except PermissionError as exc:
+                self._json(403, {"error": str(exc)})
+            except ValueError as exc:
+                self._json(404, {"error": str(exc)})
             return
         if self.headers.get("Host", "").split(":", 1)[0].lower() == "ai.joachimkantola.se":
             self._json(404, {"error": "Endast JKPT AI-API är tillgängligt här."})
@@ -404,7 +468,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self) -> None:
-        if urlparse(self.path).path != "/api/coach":
+        path = urlparse(self.path).path
+        if path not in {"/api/coach", "/api/coach/jobs"}:
             self._json(404, {"error": "Okänd API-sökväg."})
             return
         try:
@@ -414,8 +479,13 @@ class Handler(SimpleHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Ogiltig storlek på begäran.")
             data = validate_payload(json.loads(self.rfile.read(length).decode("utf-8")))
-            authorize_request(self.headers.get("Authorization", ""), data["profile"])
-            self._json(200, parse_output(data, run_agent(build_prompt(data))))
+            authorization = self.headers.get("Authorization", "")
+            user_id = authorize_request(authorization, data["profile"])
+            if path == "/api/coach/jobs":
+                job_id = create_job(data, authorization, user_id)
+                self._json(202, {"status": "running", "jobId": job_id})
+            else:
+                self._json(200, parse_output(data, run_agent(build_prompt(data))))
         except PermissionError as exc:
             self._json(403, {"error": str(exc)})
         except ConnectionError as exc:

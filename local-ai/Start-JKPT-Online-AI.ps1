@@ -1,3 +1,4 @@
+$paramNoBrowser = $args -contains '-NoBrowser'
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -61,4 +62,4 @@ for ($attempt = 0; $attempt -lt 20; $attempt++) {
 if (-not $online) {
     throw 'Den lokala AI:n körs, men https://ai.joachimkantola.se svarar inte. Kontrollera tunnelns public hostname i Cloudflare.'
 }
-Start-Process $publicApp
+if (-not $paramNoBrowser) { Start-Process $publicApp }
