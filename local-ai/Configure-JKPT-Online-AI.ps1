@@ -11,7 +11,7 @@ $secureToken = Read-Host 'Tunnel-token' -AsSecureString
 if ($secureToken.Length -lt 20) { throw 'Tunnel-token verkar vara för kort.' }
 
 New-Item -ItemType Directory -Path $secretDir -Force | Out-Null
-$secureToken | ConvertFrom-SecureString | Set-Content -LiteralPath $secretPath -Encoding UTF8
+$secureToken | ConvertFrom-SecureString | Set-Content -LiteralPath $secretPath -Encoding ascii
 
 $startup = [Environment]::GetFolderPath('Startup')
 $shortcutPath = Join-Path $startup 'JKPT Online AI.lnk'

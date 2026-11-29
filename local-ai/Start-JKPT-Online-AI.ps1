@@ -37,7 +37,8 @@ if (-not $localReady) { throw 'Den lokala JKPT AI-servern kunde inte startas.' }
 $existingTunnel = Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like '*JKPT-Online-AI.token*' }
 if (-not $existingTunnel) {
-    $secureToken = Get-Content -LiteralPath $encryptedToken -Raw | ConvertTo-SecureString
+    $encryptedValue = (Get-Content -LiteralPath $encryptedToken -Raw).Trim().TrimStart([char]0xFEFF)
+    $secureToken = $encryptedValue | ConvertTo-SecureString
     $credential = [pscredential]::new('jkpt', $secureToken)
     $plainToken = $credential.GetNetworkCredential().Password
     $tokenFile = Join-Path $env:LOCALAPPDATA 'JKPT\JKPT-Online-AI.token'
