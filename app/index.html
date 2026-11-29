@@ -2291,7 +2291,7 @@ async function aiSend(mode){if(!isCoach()){toast('AI-assistenten är endast för
     let token=await accessToken();
     let headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`};const jobBase=aiBase(),request=await aiFetch(jobBase+'/api/coach/jobs',{method:'POST',headers,body:JSON.stringify({message,mode,profile:aiProfile(),history})},token),r=request.response;token=request.token;headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`};const started=await r.json();if(!r.ok||!started.jobId)throw new Error(started.error||`HTTP ${r.status}`);jobStarted=true;
     let out=null,lastPollError=null;
-    for(let attempt=0;attempt<180&&!out;attempt++){
+    for(let attempt=0;attempt<480&&!out;attempt++){
       await new Promise(ok=>setTimeout(ok,2000));
       const bases=[jobBase,AI_FALLBACK,AI_REMOTE].filter((v,i,a)=>a.indexOf(v)===i);
       for(const base of bases){
@@ -2299,7 +2299,7 @@ async function aiSend(mode){if(!isCoach()){toast('AI-assistenten är endast för
         catch(e){lastPollError=e}
       }
     }
-    if(!out)throw new Error(lastPollError&&lastPollError.message||'AI-jobbet blev inte klart inom sex minuter');
+    if(!out)throw new Error(lastPollError&&lastPollError.message||'AI-jobbet blev inte klart inom sexton minuter');
     AI.messages.push({role:'assistant',content:out.reply});AI.draft=out.draft||null;aiNotifyDone()
   }
   catch(e){const content=e.code==='AUTH_REQUIRED'?e.message:jobStarted?`AI-jobbet kunde inte slutföras: ${e.message}. Försök igen; jobbet fortsätter på AI-datorn även om mobilanslutningen växlar.`:`AI-jobbet kunde inte startas: ${e.message}. Försök igen.`;const a=AI.messages||[],n=a.length,repeat=n>=3&&a[n-1].role==='user'&&a[n-3].role==='user'&&a[n-1].content===a[n-3].content&&a[n-2].role==='assistant'&&a[n-2].content===content;if(repeat)a.pop();else a.push({role:'assistant',content})}finally{aiWorkStop();AI.busy=false;aiSave();render();setTimeout(()=>{$('#scroll').scrollTop=$('#scroll').scrollHeight},0)}}

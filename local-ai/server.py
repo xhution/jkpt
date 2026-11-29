@@ -19,7 +19,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-HOST, PORT, VERSION = "127.0.0.1", 4178, "1.4.1"
+HOST, PORT, VERSION = "127.0.0.1", 4178, "1.4.2"
 LOCAL_DIR = Path(__file__).resolve().parent
 REPO_DIR = LOCAL_DIR.parent
 APP_DIR = REPO_DIR / "app"
@@ -33,6 +33,11 @@ SUPABASE_KEY = "sb_publishable_vbcJCkeJmTe5yrQSy6BHrw_wpaKGSNK"
 ALLOWED_ORIGINS = {"https://joachimkantola.se", "https://www.joachimkantola.se",
                    "http://127.0.0.1:4178", "http://localhost:4178"}
 RATE_LIMIT, RATE_WINDOW = 12, 60.0
+try:
+    AGENT_TIMEOUT = max(60, min(3600, int(os.environ.get("XHU_PT_TIMEOUT", "900"))))
+except ValueError:
+    AGENT_TIMEOUT = 900
+JOB_TTL = max(3600, AGENT_TIMEOUT + 300)
 _requests_by_user: dict[str, list[float]] = {}
 _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = threading.Lock()
@@ -137,7 +142,7 @@ def _run_job(job_id: str, data: dict[str, Any]) -> None:
 def create_job(data: dict[str, Any], authorization: str, user_id: str) -> str:
     now = time.time()
     with _jobs_lock:
-        expired = [key for key, value in _jobs.items() if now - float(value.get("created", 0)) > 900]
+        expired = [key for key, value in _jobs.items() if now - float(value.get("created", 0)) > JOB_TTL]
         for key in expired:
             _jobs.pop(key, None)
         job_id = uuid.uuid4().hex
@@ -152,7 +157,7 @@ def get_job(job_id: str, authorization: str) -> dict[str, Any]:
     supplied_hash = _token_hash(authorization)
     with _jobs_lock:
         job = _jobs.get(job_id)
-        if not job or time.time() - float(job.get("created", 0)) > 900:
+        if not job or time.time() - float(job.get("created", 0)) > JOB_TTL:
             raise ValueError("AI-jobbet finns inte längre. Starta ett nytt utkast.")
         if not hmac.compare_digest(str(job.get("tokenHash", "")), supplied_hash):
             raise PermissionError("Du har inte behörighet till det här AI-jobbet.")
@@ -242,12 +247,13 @@ def _text_from_json_lines(output: str) -> str:
     raise RuntimeError("OpenCode gav inget textsvar.")
 
 
-def run_agent(prompt: str, timeout: int = 300) -> str:
+def run_agent(prompt: str, timeout: int | None = None) -> str:
     powershell, script = _resolve_executables()
     command = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
                "run", "--agent", AGENT, "--model", LOCAL_MODEL, "--format", "json", prompt]
     result = subprocess.run(command, cwd=REPO_DIR, shell=False, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", timeout=timeout, check=False)
+                            encoding="utf-8", errors="replace",
+                            timeout=AGENT_TIMEOUT if timeout is None else timeout, check=False)
     combined = "\n".join(part for part in (result.stdout, result.stderr) if part)
     if result.returncode != 0:
         try:

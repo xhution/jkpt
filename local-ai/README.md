@@ -11,6 +11,7 @@
 - För PT/admin kan den valda klientens tillåtna profil-, vikt-, mått-, kost-, tränings- och plandata skickas till modellen. Klientvalet och samtalshistoriken hålls separerade per klient i webbläsaren.
 - AI-vyn och API-anropen kräver PT/admin-kontext och en vald klient. Klienter kan inte öppna AI-assistenten; modellen skriver endast beslutsunderlag till Joachim.
 - Onlineanrop skickar Supabase-sessionen som Bearer-token. Servern verifierar användaren mot Supabase och kontrollerar vald klient genom `pt_clients` innan modellen får köras. Tillåtna webborigins, anropsstorlek och en enkel minutgräns kontrolleras också.
+- Ett AI-jobb får normalt arbeta i upp till 15 minuter och ligger kvar för hämtning i minst en timme. Tidsgränsen kan ändras före start med `XHU_PT_TIMEOUT` (60–3600 sekunder).
 
 Agentmallen i `agents/personal-trainer.md` installeras endast om agenten inte redan finns. En befintlig lokalt anpassad agent skrivs alltså inte över.
 

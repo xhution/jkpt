@@ -78,6 +78,9 @@ class PromptAndRunnerTests(unittest.TestCase):
         self.assertIn("personal-trainer", args[0])
         self.assertIn(server.LOCAL_MODEL, args[0])
         self.assertFalse(kwargs["shell"])
+        self.assertEqual(kwargs["timeout"], server.AGENT_TIMEOUT)
+        self.assertGreaterEqual(server.AGENT_TIMEOUT, 900)
+        self.assertGreater(server.JOB_TTL, server.AGENT_TIMEOUT)
 
 
 class AsyncJobTests(unittest.TestCase):
