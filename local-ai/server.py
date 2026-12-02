@@ -212,11 +212,14 @@ SESSION<TAB>namn<TAB>fokus<TAB>uppvärmning<TAB>avslutning
 EXERCISE<TAB>namn<TAB>set<TAB>reps<TAB>belastning eller RIR<TAB>vila<TAB>kommentar
 PROGRESSION<TAB>progression
 NUTRITION<TAB>daglig energi<TAB>protein<TAB>måltidsstruktur<TAB>vätska<TAB>uppföljning
-MEAL<TAB>namn<TAB>förslag<TAB>syfte
+MEAL<TAB>namn<TAB>förslag<TAB>syfte<TAB>tillagning
 SAFETY<TAB>säkerhetsnotering
 REVIEW<TAB>vad Joachim ska granska
 QUESTION<TAB>kompletterande fråga
-EXERCISE hör till senast angivna SESSION. MEAL hör till NUTRITION.
+EXERCISE hör till senast angivna SESSION. MEAL hör till NUTRITION. För varje MEAL ska
+tillagning vara 2–5 korta, praktiska steg på svenska och gärna ungefärlig tid. Utgå bara
+från den föreslagna rätten och planens livsmedel; hitta inte på allergianpassningar eller
+medicinska råd.
 Högst 4 SESSION, högst 10 EXERCISE per SESSION och högst 8 MEAL.
 """
 
@@ -339,7 +342,8 @@ def _parse_v2_draft(response_text: str) -> dict[str, Any]:
             draft["nutrition"] = nutrition
         elif kind == "MEAL" and nutrition and len(nutrition["meals"]) < 8:
             if get(0):
-                nutrition["meals"].append({"name": get(0), "suggestion": get(1), "purpose": get(2)})
+                nutrition["meals"].append({"name": get(0), "suggestion": get(1), "purpose": get(2),
+                                            "preparation": get(3)})
         elif kind == "SAFETY":
             draft["safetyNote"] = get(0)
         elif kind == "REVIEW":
@@ -394,7 +398,9 @@ def parse_program_draft(response_text: str) -> dict[str, Any]:
     for meal in source_meals[:8]:
         if not isinstance(meal, dict) or not _string(meal.get("name")):
             continue
-        meals.append({key: _string(meal.get(key), 500) for key in ("name", "suggestion", "purpose")})
+        cleaned = {key: _string(meal.get(key), 500) for key in ("name", "suggestion", "purpose")}
+        cleaned["preparation"] = _string(meal.get("preparation"), 1200)
+        meals.append(cleaned)
     if source_nutrition:
         nutrition = {key: _string(source_nutrition.get(key), 1000)
                      for key in ("dailyCalories", "protein", "mealStructure", "hydration", "adjustments")}

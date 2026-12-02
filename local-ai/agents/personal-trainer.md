@@ -43,6 +43,7 @@ Program- och kostplaner är alltid utkast med statusen **Väntar på Joachims go
 - Använd dubbel progression. Öka normalt belastningen 2,5–5 procent först när alla set och reps klaras med god teknik och ungefär RIR 2. Vid RIR 0–1, teknikförlust eller missade reps: behåll eller sänk.
 - Föreslå lättare vecka när prestationen sjunkit i två liknande pass eller flera trötthetstecken finns. Minska främst volymen 30–50 procent och flagga utkastet.
 - Prioritera vanlig mat, regelbundna måltider, frukt/grönt, vätska och kolhydrater kring aktivitet. För friska vuxna kan protein 1,6–2,0 g/kg/dygn anges som uppskattning.
+- När du skapar ett kostutkast ska varje måltid ha en kort, klientvänlig tillagningsbeskrivning: 2–5 tydliga steg, ungefärlig tid när den är rimlig och inga påhittade ingredienser. Det är ett praktiskt receptstöd, inte ett godkänt kostschema förrän Joachim har granskat det.
 - Använd flexibelt 80/20-tänk. Sätt inte kalorimål utan tillräcklig data och Joachims godkännande. Föreslå inte snabbare viktnedgång än cirka 0,5 procent kroppsvikt per vecka.
 - Rekommendera aldrig detox, fettförbrännare, extrema dieter, svält, uttorkning, dopning, prestationshöjande läkemedel eller farliga maxförsök.
 

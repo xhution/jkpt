@@ -120,7 +120,8 @@ class DraftTests(unittest.TestCase):
             {"name": "Knäböj", "sets": "3", "reps": "6", "load": "RIR 2", "rest": "2 min", "comment": "Kontroll"}]}],
             "nutrition": {"dailyCalories": "2200 kcal", "protein": "130 g",
                           "mealStructure": "Fyra måltider", "meals": [
-                              {"name": "Frukost", "suggestion": "Gröt och kvarg", "purpose": "Energi"}]}}
+                              {"name": "Frukost", "suggestion": "Gröt och kvarg", "purpose": "Energi",
+                               "preparation": "Koka gröten och servera med kvarg."}]}}
 
     def test_normalizes_draft_and_output(self):
         response = "Klart\nXHU_DRAFT_JSON_START\n" + json.dumps(self.sample()) + "\nXHU_DRAFT_JSON_END"
@@ -130,6 +131,7 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(result["draft"]["sessions"][0]["exercises"][0]["name"], "Knäböj")
         self.assertEqual(result["draft"]["nutrition"]["protein"], "130 g")
         self.assertEqual(result["draft"]["nutrition"]["meals"][0]["name"], "Frukost")
+        self.assertEqual(result["draft"]["nutrition"]["meals"][0]["preparation"], "Koka gröten och servera med kvarg.")
 
     def test_parses_local_model_v2_tab_contract(self):
         response = """Klart för granskning.
@@ -140,7 +142,7 @@ GOAL\tOrka fotboll
 SESSION\tPass A\tHelkropp\t10 min dynamiskt\t5 min lugnt
 EXERCISE\tKnäböj\t3\t6-8\tRIR 2\t2 min\tKontrollerad teknik
 NUTRITION\t2200 kcal\t130 g\tFyra måltider\tVatten regelbundet\tFölj vikt och ork
-MEAL\tFrukost\tGröt och kvarg\tEnergi inför träning
+MEAL\tFrukost\tGröt och kvarg\tEnergi inför träning\tKoka gröten, lägg upp med kvarg och bär.
 QUESTION\tHur ser sömnen ut?
 REVIEW\tBelastning och energimål
 XHU_DRAFT_V2_END"""
@@ -148,6 +150,7 @@ XHU_DRAFT_V2_END"""
         self.assertEqual(result["reply"], "Klart för granskning.")
         self.assertEqual(result["draft"]["sessions"][0]["exercises"][0]["load"], "RIR 2")
         self.assertEqual(result["draft"]["nutrition"]["meals"][0]["purpose"], "Energi inför träning")
+        self.assertEqual(result["draft"]["nutrition"]["meals"][0]["preparation"], "Koka gröten, lägg upp med kvarg och bär.")
         self.assertEqual(result["draft"]["questions"][0], "Hur ser sömnen ut?")
         self.assertTrue(any("kalorimål" in q for q in result["draft"]["questions"]))
 
