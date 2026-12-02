@@ -10,6 +10,7 @@ $agentTarget = Join-Path $agentDir 'personal-trainer.md'
 $env:OPENCODE_CONFIG_DIR = 'E:\ollama\agents\opencode\config'
 $env:XDG_CONFIG_HOME = 'E:\ollama\agents\opencode\config'
 $env:OLLAMA_MODELS = 'E:\ollama'
+$env:OLLAMA_HOST = '127.0.0.1:11473'
 $env:CODEX_HOME = 'E:\ollama\agents\codex'
 $env:CLAUDE_CONFIG_DIR = 'E:\ollama\agents\claude'
 
