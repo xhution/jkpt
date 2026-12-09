@@ -3050,16 +3050,37 @@ function pdfTraining(title,days,note,who,from){
   const nEx=days.reduce((a,d)=>a+(d.items||[]).length,0),nSet=days.reduce((a,d)=>a+setsOf(d),0);
   pdfKpis(doc,[[days.length,'pass per vecka'],[nEx,'övningar'],[nSet,'set per vecka'],[days.length?Math.round(days.reduce((a,d)=>a+minOf(d),0)/days.length):0,'min per pass']]);
   pdfNote(doc,note);
-  days.forEach((d,i)=>{const its=d.items||[],groups=[...new Set(its.map(it=>EX(it.ex).g).filter(g=>g&&g!=='Sport'))];
-    pdfH(doc,d.n||('Pass '+(i+1)),`${its.length} ${its.length===1?'övning':'övningar'} · ${setsOf(d)} set · ca ${minOf(d)} min`);
-    const line=[d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'',groups.slice(0,4).join(', ')].filter(Boolean).join(' · ');
-    if(line){doc.need(18);doc.text(PM+12,doc.y+4,line,{size:11,bold:1,c:GREEN});doc.y+=16}
-    if(its.length)pdfTable(doc,[['Övning',236],['Set × reps',85,'right'],['Vikt',62,'right'],['Vila',78,'right'],['Visa',54,'right']],its.map(it=>{const e=EX(it.ex),tip=it.note||((TIPS[it.ex]||[])[0])||'';
-      return [{t:e.n,sub:tip,url:exUrl(it.ex)},num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||''),num(it.kg)?f1(num(it.kg))+' kg':'Egen',restOf(it.ex),{qr:exUrl(it.ex)}]}))});
-  doc.need(40);doc.rect(PM,doc.y,PW-2*PM,30,DARK);doc.text(PM+12,doc.y+19,'Hela veckan',{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,doc.y+19,`${days.length} pass · ${nEx} övningar · ${nSet} set`,{size:9.5,c:[255,255,255],align:'right'});doc.y+=46;
-  pdfH(doc,'Tips och regler');
-  ['Skanna QR-koden med mobilkameran, eller tryck på en grön övning, så öppnas övningen i appen med 3D-visning och fler tips.','Värm upp 5–10 minuter innan första övningen.','Vikt "Egen" betyder att du väljer en vikt där de sista repsen känns tunga men tekniken håller.','Klarar du alla reps i alla set: öka vikten lite nästa pass.','Logga passen i appen så ser vi utvecklingen tillsammans.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:10,c:[50,54,48],maxw:PW-2*PM-10}));
-  doc.y+=6;doc.para(PM,'Känns något fel eller gör ont: sluta med övningen och hör av dig, så anpassar vi programmet.',{size:8.5,c:MUT});
+  const dname=(d,i)=>d.n||('Pass '+(i+1)),dday2=d=>d.wd!==''&&d.wd!=null?DAYS[+d.wd]:'';
+  pdfH(doc,'Veckan i korthet');
+  {const g=7,cols=Math.min(4,Math.max(2,days.length)),cw=(PW-2*PM-(cols-1)*g)/cols;
+   const hOf=d=>40+(d.items||[]).reduce((a,it)=>a+doc.wrap('· '+EX(it.ex).n,8,0,cw-16).length*10.5,0)+8;
+   for(let r=0;r*cols<days.length;r++){const row=days.slice(r*cols,r*cols+cols),h=Math.max(...row.map(hOf));doc.need(h+8);
+     row.forEach((d,k)=>{const i=r*cols+k,x=PM+k*(cw+g),y=doc.y;doc.rect(x,y,cw,h,[243,246,236]);doc.rect(x,y,cw,2,[182,247,0]);
+       doc.text(x+8,y+14,(dday2(d)||'Pass '+(i+1)).toUpperCase(),{size:7,bold:1,c:GREEN});doc.wrap(dname(d,i),10,1,cw-16).slice(0,1).forEach(l=>doc.text(x+8,y+27,l,{size:10,bold:1}));
+       let yy=y+41;(d.items||[]).forEach(it=>doc.wrap('· '+EX(it.ex).n,8,0,cw-16).forEach(w=>{doc.text(x+8,yy,w,{size:8,c:[58,61,54]});yy+=10.5}));doc.text(x+cw-8,y+14,`ca ${minOf(d)} min`,{size:7,c:MUT,align:'right'})});
+     doc.y+=h+g}}
+  doc.need(120);pdfH(doc,'Så här kör du');
+  ['Värm upp 5–10 minuter innan första övningen, t.ex. lätt cykel och några lätta set.','Skanna QR-koden med mobilkameran så öppnas övningen i appen med 3D-figur och fler tips.','Vikt "Egen" betyder att du väljer en vikt där de sista repsen känns tunga men tekniken håller.','Klarar du alla reps i alla set: öka vikten lite nästa pass. Logga passen i appen så ser vi utvecklingen.'].forEach(t=>doc.para(PM+10,'•  '+t,{size:9.5,c:[50,54,48],maxw:PW-2*PM-10}));
+  days.forEach((d,i)=>{doc.add();doc.header(false);const its=d.items||[],groups=[...new Set(its.map(it=>EX(it.ex).g).filter(g=>g&&g!=='Sport'))];
+    const dd=dday2(d);if(dd)doc.text(PM,doc.y+6,dd.toUpperCase(),{size:8,bold:1,c:GREEN});doc.text(PM,doc.y+28,dname(d,i),{size:22,bold:1});doc.text(PW-PM,doc.y+28,`${its.length} ${its.length===1?'övning':'övningar'} · ${setsOf(d)} set · ca ${minOf(d)} min`,{size:9,c:MUT,align:'right'});doc.y+=40;
+    if(groups.length){doc.text(PM,doc.y+4,'Tränar: '+groups.slice(0,5).join(', '),{size:9,c:MUT});doc.y+=16}
+    doc.rect(PM,doc.y,PW-2*PM,24,[243,246,236]);doc.rect(PM,doc.y,3,24,[182,247,0]);doc.text(PM+12,doc.y+15.5,'Uppvärmning: 5–10 min lätt kondition, sedan 1–2 lätta set av första övningen.',{size:8.8,c:[42,45,39]});doc.y+=34;
+    its.forEach((it,j)=>{const e=EX(it.ex),W=PW-2*PM,tips=(it.note?[it.note]:[]).concat(TIPS[it.ex]||[]).slice(0,3),tx=PM+262,tw=PW-PM-66-tx;
+      const tL=tips.map(t=>doc.wrap(t,8.3,0,tw-10)),tH=tL.reduce((a,l)=>a+l.length*10.6+2,0),h=Math.max(86,48+tH+10);doc.need(h+8);const y=doc.y,url=exUrl(it.ex);
+      doc.rect(PM,y,W,h,[226,230,220]);doc.rect(PM+0.8,y+0.8,W-1.6,h-1.6,[255,255,255]);
+      doc.rect(PM+10,y+10,18,18,[182,247,0]);doc.text(PM+19,y+22.5,String(j+1),{size:9,bold:1,c:[10,10,10],align:'center'});
+      doc.text(PM+36,y+22,e.n,{size:12,bold:1});doc.link(PM+36,y+10,Math.min(doc.w(e.n,12,1),W-110),16,url);doc.text(PM+36,y+35,[e.g,TYPES[e.t]&&TYPES[e.t].n].filter(Boolean).join(' · '),{size:7.8,c:MUT});
+      const st=[['SET × REPS',num(it.s)?`${num(it.s)} × ${it.r||'–'}`:String(it.r||'–')],['VIKT',num(it.kg)?f1(num(it.kg))+' kg':e.t==='w'?'Egen':e.t==='bw'?'Kroppsvikt':'–'],['VILA',restOf(it.ex)||'–']];
+      st.forEach(([l,v],k)=>{const x=PM+36+k*74,yy=y+44;doc.rect(x,yy,68,32,[243,246,236]);doc.text(x+7,yy+11,l,{size:6.5,bold:1,c:MUT});doc.text(x+7,yy+25,v,{size:10.5,bold:1})});
+      if(tips.length){doc.text(tx,y+22,'TÄNK PÅ',{size:6.5,bold:1,c:MUT});let yy=y+35;tL.forEach(ls=>{ls.forEach((l,k)=>{if(!k)doc.rect(tx,yy-5,3,3,[182,247,0]);doc.text(tx+8,yy,l,{size:8.3,c:[42,45,39]});yy+=10.6});yy+=2})}
+      doc.qr(PW-PM-56,y+10,46,url);doc.link(PW-PM-56,y+10,46,46,url);doc.text(PW-PM-33,y+68,'Visa i 3D',{size:6.8,bold:1,c:GREEN,align:'center'});
+      doc.y=y+h+8});
+    doc.need(40);{const y=doc.y;doc.rect(PM,y,PW-2*PM,30,DARK);doc.text(PM+12,y+19,`${dname(d,i)} klart`,{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,y+19,'Logga passet i appen och stretcha 5 min',{size:9,c:[255,255,255],align:'right'});doc.y=y+42}});
+  doc.add();doc.header(false);doc.text(PM,doc.y+20,'Din träningslogg',{size:22,bold:1});doc.y+=32;doc.para(PM,'Skriv in vikten du körde varje vecka. När du klarar alla reps i alla set ökar du lite till nästa vecka.',{size:8.8,c:MUT});doc.y+=8;
+  days.forEach((d,i)=>{const its=(d.items||[]).filter(it=>['w','bw'].includes(EX(it.ex).t));if(!its.length)return;doc.need(60+its.length*22);doc.text(PM,doc.y+12,dname(d,i),{size:11,bold:1,c:GREEN});doc.y+=20;
+    const cw=(PW-2*PM-210)/4;doc.rect(PM,doc.y,PW-2*PM,18,[24,24,24]);doc.text(PM+8,doc.y+12,'Övning',{size:8,bold:1,c:[255,255,255]});[1,2,3,4].forEach(k=>doc.text(PM+210+(k-1)*cw+cw/2,doc.y+12,'Vecka '+k,{size:8,bold:1,c:[255,255,255],align:'center'}));doc.y+=18;
+    its.forEach((it,j)=>{const y=doc.y;if(j%2)doc.rect(PM,y,PW-2*PM,22,ZEB);doc.text(PM+8,y+14,EX(it.ex).n,{size:8.8});[1,2,3,4].forEach(k=>doc.line(PM+210+(k-1)*cw+8,y+16,PM+210+k*cw-8,y+16,[190,195,186],0.6));doc.y+=22});doc.y+=10});
+  doc.need(30);doc.para(PM,'Känns något fel eller gör ont: sluta med övningen och hör av dig, så anpassar vi programmet.',{size:8.5,c:MUT});
   return doc}
 function pdfDiet(p,who){const d=p.data||{},doc=new Pdf(p.title||'Kostplan').add();doc.header(true,sub(who,p.coach_name));
   const own=!isCoach(),ctxProfile=own?S.myprof:(AICTX.data&&(!ptC||AICTX.id===ptC.id)?AICTX.data.profile:null),ctxState=own?S:(AICTX.data&&(!ptC||AICTX.id===ptC.id)?AICTX.data.state:{}),fallback=needsFromProfile(ctxProfile,ctxState),kcal=saneKcal(d.kcal)||(fallback&&fallback.kcal)||0,prot=saneProtein(d.prot)||(fallback&&fallback.p)||0,kolh=num(d.kolh)||(fallback&&fallback.c)||0,fett=num(d.fett)||(fallback&&fallback.f)||0,recovered=!!fallback&&(!saneKcal(d.kcal)||!saneProtein(d.prot));
@@ -3111,7 +3132,7 @@ function pdfProgram(p,who){if(p.kind==='diet')return pdfDiet(p,who);const d=p.da
 Object.assign(PACT,{
   pdfp:b=>{const p=(PT.progs||[]).find(x=>x.id===b.dataset.p);if(!p)return;pdfDeliver(pdfProgram(p,dispName()),p.title)},
   pdfc:b=>{const p=(PTD.progs||[]).find(x=>x.id===b.dataset.id);if(!p)return;pdfDeliver(pdfProgram(p,ptC&&ptC.n),p.title+' – '+(ptC?ptC.n:''))},
-  pdfplan:()=>{const days=S.plan.map((p,i)=>({p,i})).filter(x=>x.p.length).map(({p,i})=>({n:S.names[i]||DAYS[i],wd:String(i),items:p.map(id=>{const t=EX(id).t,P2=S.prog&&S.prog[id];return {ex:id,s:t==='c'||t==='sp'?'':3,r:P2&&P2.lo?P2.lo+'–'+P2.hi:t==='w'?'8–10':t==='bw'?'10':t==='t'?'30 s':'',kg:''}})}));
+  pdfplan:()=>{const days=S.plan.map((p,i)=>({p,i})).filter(x=>x.p.length).map(({p,i})=>({n:S.names[i]||DAYS[i],wd:String(i),items:p.map(id=>{const t=EX(id).t,P2=S.prog&&S.prog[id];const ss=t==='w'?setsFor(id).map(x=>num(x.a)).filter(Boolean):[];return {ex:id,s:t==='c'||t==='sp'?'':3,r:P2&&P2.lo?P2.lo+'–'+P2.hi:t==='w'?'8–10':t==='bw'?'10':t==='t'?'30 s':'',kg:ss.length?Math.max(...ss):''}})}));
     if(!days.length){toast('Schemat är tomt');return}pdfDeliver(pdfTraining('Mitt träningsschema',days,'',dispName(),''),'Mitt träningsschema')}
 });
 pdfLogoPrep();
