@@ -92,6 +92,24 @@ textarea{min-height:110px;font-size:14px}
 .pr{display:inline-block;background:var(--yel);color:#111;font:700 12px Barlow,sans-serif;border-radius:6px;padding:1px 5px;margin-left:6px;vertical-align:2px}
 .setrow .pr{position:absolute;left:-4px;top:-14px;margin:0}
 .daycard{margin-top:10px}
+.gear{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center}
+.wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}
+.wkd{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:12px;font-size:13px;color:var(--mut)}.wkd.tr{background:var(--card)}.wkd.td{outline:2px solid var(--acc);color:var(--ink);font-weight:700}
+.wkd i,.dday i.ok{width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-style:normal;box-sizing:border-box}
+.wkd i.ok,.dday i.ok{background:var(--acc);color:var(--on-acc);font-weight:800}.wkd i.ring{border:2.5px solid}.wkd i.dot{width:8px;height:8px;margin:9px 0;background:var(--line)}
+.nxt{margin-top:14px;border:1px solid var(--line)}.nxh{display:flex;gap:10px;align-items:center;font-size:14px}.nxt h2{margin:8px 0 4px;font-size:26px}
+.chip{background:var(--acc);color:var(--on-acc);font-weight:800;font-size:12px;padding:3px 10px;border-radius:99px}
+.nxm{display:flex;gap:14px;margin-bottom:12px}
+.sxl{margin-top:10px}.sx{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.sx .thb{flex:none;margin:0}
+.sxn{flex:1;min-width:0;background:none;border:0;color:var(--ink);text-align:left;padding:4px 0;display:flex;flex-direction:column;gap:2px;font-family:inherit;cursor:pointer}
+.sxn strong{font-size:16px}.sxn span{font-size:14px;color:var(--mut)}.sxn span b{color:var(--ink)}
+.ssbox{position:relative;border:2px solid var(--acc);border-radius:14px;padding:8px 10px 0;margin:14px 0 6px}.ssbox .sx:first-of-type{border-top:0}
+.sstag{position:absolute;top:-11px;left:10px;background:var(--card);padding:0 6px;font-size:12px;font-weight:800;color:var(--acc);text-transform:uppercase}
+.volok{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(182,247,0,.1);color:var(--acc);font-weight:600;font-size:15px}
+.dday summary{align-items:center;justify-content:flex-start;gap:12px}.dday i.bar{width:6px;align-self:stretch;border-radius:3px;min-height:44px}
+.ddt{display:flex;flex-direction:column;gap:2px;flex:1}.ddt small{color:var(--mut);font-size:13px}.ddt strong{font-size:17px}
+.chev{color:var(--mut);font-size:24px;transition:transform .2s}.dday[open] .chev{transform:rotate(90deg)}
+.vila{display:flex;justify-content:space-between;padding:12px 14px;color:var(--mut);font-size:14px}
 .daycard .dh{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;align-items:center}
 .daycard .dn{font:700 20px "Barlow Condensed",sans-serif}
 .pl{list-style:none;margin:8px 0 0;padding:0}
@@ -1686,11 +1704,44 @@ function activeView(){
   const done=A.items.reduce((a,it)=>a+it.sets.filter(s=>s.done).length,0),tot=A.items.reduce((a,it)=>a+it.sets.length,0);
   return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:6px solid var(--acc)"><div><div class="lbl">Pågående pass</div><h2 style="margin:2px 0 0">${esc(A.name)}</h2></div><div style="text-align:right"><div class="big-n" id="el">0:00</div><div class="mut sm">${done}/${tot} set</div></div></div>${items||'<p class="empty">Inga övningar än.</p>'}<div class="stack" style="margin-top:14px"><button class="btn big" data-act="addex">+ Lägg till övning</button><button class="btn pri big" data-act="finish">Avsluta och spara</button><button class="btn txt" style="width:100%" data-act="cancel">Avbryt pass</button></div>`;
 }
+let schEdit=false;
+function dayKind(p){const g={};p.forEach(id=>{const e=EX(id);const k=e.t==='c'||e.g==='Kondition'?'k':e.g==='Ben'?'b':['Bröst','Rygg','Axlar','Armar'].includes(e.g)?'o':'h';g[k]=(g[k]||0)+1});
+  const top=Object.entries(g).sort((a,b)=>b[1]-a[1])[0];if(!top)return {c:'var(--steel)',l:''};const k=top[1]>=p.length*0.6?top[0]:'h';
+  return {b:{c:'var(--acc)',l:'Ben'},o:{c:'var(--blue)',l:'Överkropp'},k:{c:'var(--org)',l:'Kondition'},h:{c:'var(--vio)',l:'Helkropp'}}[k]}
+const rxOf=id=>{const e=EX(id),ss=setsFor(id),n=ss.length,T=TYPES[e.t],vals=k=>[...new Set(ss.map(x=>x[k]).filter(v=>v!==''&&v!=null))];
+  if(e.t==='w'){const r=vals('b'),kg=vals('a');return `${n} × ${r.length?r.join('–'):'?'}${kg.length?` · <b>${kg.length>1?Math.min(...kg.map(num))+'–'+Math.max(...kg.map(num)):kg[0]} kg</b>`:''}`}
+  if(e.t==='bw'){const r=vals('a');return `${n} × ${r.length?r.join('–'):'?'} reps`}
+  const a=vals('a');return `${n} × ${a.length?a.join('–'):'?'} ${T.a}`};
+const passMin=p=>{const sets=p.reduce((a,id)=>a+setsFor(id).length,0);return Math.max(10,Math.round((sets*(40+(S.rest||90))/60+5)/5)*5)};
+function schList(i){const p=S.plan[i],lk=LK(i),gg=groups(p.map((x,j)=>!!lk[j]&&j<p.length-1));let out='',j=0;
+  const row=(id,lbl)=>{const e=EX(id);return `<div class="sx"><button class="thb" data-act="progex" data-ex="${esc(id)}" aria-label="Visa ${esc(e.n)}">${thumb(e)}</button><button class="sxn" data-act="progex" data-ex="${esc(id)}">${lbl?`<b class="sslbl">${lbl}</b> `:''}<strong>${esc(e.n)}</strong><span>${rxOf(id)}</span></button></div>`};
+  while(j<p.length){if(gg[j]){const g=gg[j],k0=j;let inner='',k=0;while(j<p.length&&gg[j]===g){k++;inner+=row(p[j],g+k);j++}out+=`<div class="ssbox"><span class="sstag">Superset ${g} · vila efter sista</span>${inner}</div>`}else{out+=row(p[j]);j++}}return out}
 function schemaView(){
+  if(!schEdit)return schRead();
   const days=DAYS.map((n,i)=>{const p=S.plan[i];return `<section class="card daycard"><div class="dh"><span class="dn">${DS[i]}</span><input id="dn-${i}" data-name="${i}" value="${esc(S.names[i])}" placeholder="${p.length?'Namn på passet':'Vilodag'}" aria-label="Namn på ${n}s pass">${p.length?`<button class="btn" data-act="start" data-d="${i}">Starta</button>`:'<span></span>'}</div>${p.length?`<ul class="pl">${(()=>{const lk=LK(i),gg=groups(p.map((x,j)=>!!lk[j]&&j<p.length-1));return p.map((id,j)=>{const ex=EX(id);return `<li class="${gg[j]?'ssl':''}"><span class="plmain"><button class="thb" data-act="progex" data-ex="${esc(id)}" aria-label="Visa ${esc(ex.n)}">${thumb(ex)}</button><span class="plname">${gg[j]?`<b class="sslbl">${gg[j]}</b> `:''}${esc(ex.n)}</span></span>${j<p.length-1?`<button class="x lkb${lk[j]?' on':''}" data-act="lk" data-d="${i}" data-j="${j}" aria-pressed="${!!lk[j]}" aria-label="Superset med nästa övning"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>`:''}<button class="x" data-act="swplan" data-d="${i}" data-j="${j}" aria-label="Byt övning">⇄</button>${j?`<button class="x" data-act="up" data-d="${i}" data-j="${j}" aria-label="Flytta upp">↑</button>`:''}<button class="x" data-act="rmplan" data-d="${i}" data-j="${j}" aria-label="Ta bort">×</button></li>`}).join('')})()}</ul>`:''}<button class="btn" style="margin-top:8px" data-act="addplan" data-d="${i}">+ Övning</button></section>`}).join('');
   const rests=[60,90,120,180].map(s=>`<button class="btn${S.rest===s?' on':''}" data-act="setrest" data-v="${s}">${s<120?s+' s':s/60+' min'}</button>`).join('');
-  return `<p class="mut" style="margin:0">Din vecka. Dagar utan övningar är vilodagar.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="remopen">🔔 Påminnelser</button><button class="btn" data-act="pdfplan">Schemat som PDF</button></div>${volHtml(planItems(),(S.myprof||{}).lvl)}${days}<p class="mut sm">Länkikonen gör en övning till superset med nästa. Vilotimern startar först efter sista övningen i ett superset.</p><h2>Vilotid mellan set</h2><div class="row">${rests}</div><h2>Ansträngning per set</h2><div class="row">${[['off','Av'],['rir','RIR'],['rpe','RPE']].map(([k,l])=>`<button class="btn${(S.eff||'off')===k?' on':''}" data-act="seteff" data-v="${k}">${l}</button>`).join('')}</div><p class="mut sm">RIR är hur många reps du hade kvar i tanken, RPE hur tungt det kändes på en skala 6–10. När du bockar av ett set väljer du ett värde. Går alla set lätt (RIR 3+ eller RPE 7 och lägre) ökar förslagen dubbelt så mycket nästa pass.</p>`;
+  return `<div class="row" style="justify-content:space-between;align-items:center"><p class="mut" style="margin:0">Redigera din vecka. Dagar utan övningar är vilodagar.</p><button class="btn pri" data-act="schdone">Klar</button></div>${volHtml(planItems(),(S.myprof||{}).lvl)}${days}<p class="mut sm">Länkikonen gör en övning till superset med nästa. Vilotimern startar först efter sista övningen i ett superset.</p><button class="btn pri big" style="margin-top:12px" data-act="schdone">Klar</button>`;
 }
+function schSettings(){const rests=[60,90,120,180].map(s=>`<button class="btn${S.rest===s?' on':''}" data-act="setrest" data-v="${s}">${s<120?s+' s':s/60+' min'}</button>`).join('');
+  return `<button class="btn big" data-act="remopen">🔔 Påminnelser</button><h2>Vilotid mellan set</h2><div class="row">${rests}</div><h2>Ansträngning per set</h2><div class="row">${[['off','Av'],['rir','RIR'],['rpe','RPE']].map(([k,l])=>`<button class="btn${(S.eff||'off')===k?' on':''}" data-act="seteff" data-v="${k}">${l}</button>`).join('')}</div><p class="mut sm">RIR är hur många reps du hade kvar i tanken, RPE hur tungt det kändes på en skala 6–10. När du bockar av ett set väljer du ett värde. Går alla set lätt (RIR 3+ eller RPE 7 och lägre) ökar förslagen dubbelt så mycket nästa pass.</p>`;
+}
+function openSet(){openSheet('Inställningar',schSettings());$('#sheet').dataset.k='set'}
+function schRead(){const td=wd(new Date()),ws=weekStart(new Date()).getTime(),done={};
+  H.forEach(x=>{const t=new Date(x.date).getTime();if(t>=ws&&t<ws+6048e5)done[wd(new Date(x.date))]=x});
+  const tr=S.plan.map((p,i)=>p.length?i:-1).filter(i=>i>=0);
+  if(!tr.length)return `<section class="card"><h2 style="margin-top:0">Inget schema än</h2><p class="mut">Lägg till pass på de dagar du vill träna, eller vänta på ett program från din PT.</p><button class="btn pri big" data-act="schedit">Skapa schema</button></section>`;
+  let nx=tr.find(i=>i>=td&&!done[i]);const isToday=nx===td;if(nx==null)nx=tr.find(i=>!done[i])??tr[0];
+  const strip=DS.map((n,i)=>{const p=S.plan[i],k=dayKind(p);return `<div class="wkd${i===td?' td':''}${p.length?' tr':''}"><span>${n}</span>${done[i]?'<i class="ok">✓</i>':p.length?`<i class="ring" style="border-color:${k.c}"></i>`:'<i class="dot"></i>'}</div>`}).join('');
+  const nDone=tr.filter(i=>done[i]).length,p=S.plan[nx],k=dayKind(p),sets=p.reduce((a,id)=>a+setsFor(id).length,0);
+  const card=`<section class="card nxt"><div class="nxh"><span class="chip">${isToday?'IDAG':nx<td?'MISSAT':'NÄSTA'} · ${DAYS[nx].toUpperCase()}</span><span style="color:${k.c};font-weight:700">${k.l}</span></div><h2>${esc(S.names[nx]||k.l||'Pass')}</h2><div class="mut nxm"><span>${p.length} ${p.length===1?'övning':'övningar'}</span><span>ca ${passMin(p)} min</span><span>${sets} set</span></div><button class="btn pri big" data-act="start" data-d="${nx}">▶ Starta passet</button><div class="sxl">${schList(nx)}</div></section>`;
+  const v=volOf(planItems()),lo=(S.myprof||{}).lvl==='nyb'?6:10,bad=VGROUPS.filter(g=>g!=='Bål'&&(v.v[g]<lo||v.v[g]>((S.myprof||{}).lvl==='avanc'?24:20))).length+(v.push>=6&&v.push>v.pull*1.5?1:0);
+  const vol=bad?volHtml(planItems(),(S.myprof||{}).lvl).replace('<details class="card vol" open>','<details class="card vol">').replace(' att se över</span>',' tips om balansen</span>'):`<div class="volok">✓ Bra balans i veckan. Alla muskelgrupper får lagom mängd.</div>`;
+  const rest=tr.filter(i=>i!==nx).sort((a,b)=>((a<td)-(b<td))||a-b).map(i=>{const q=S.plan[i],kk=dayKind(q);return done[i]?`<details class="card dday ok"><summary><i class="ok">✓</i><span class="ddt"><small>${DAYS[i]} · klart</small><strong>${esc(S.names[i]||kk.l)}</strong></span><span class="mut sm">${done[i].dur?Math.round(done[i].dur/60)+' min':''}</span></summary><div class="sxl">${schList(i)}</div></details>`
+    :`<details class="card dday"><summary><i class="bar" style="background:${kk.c}"></i><span class="ddt"><small>${DAYS[i]}</small><strong>${esc(S.names[i]||kk.l)}</strong><small>${i<td?'<b style="color:var(--org)">Inte gjort</b> · ':''}${q.length} ${q.length===1?'övning':'övningar'} · ca ${passMin(q)} min</small></span><span class="chev">›</span></summary><div class="sxl">${schList(i)}</div><button class="btn" style="margin-top:10px" data-act="start" data-d="${i}">Starta ${DAYS[i].toLowerCase()}ens pass</button></details>`}).join('');
+  const vila=DS.filter((n,i)=>!S.plan[i].length);
+  return `<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><span class="mut">${nDone} av ${tr.length} pass klara den här veckan</span><button class="x gear" data-act="schset" aria-label="Inställningar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button></div>
+  <div class="wkstrip">${strip}</div>${card}${vol}${rest?`<h2>Resten av veckan</h2>${rest}`:''}${vila.length?`<div class="vila"><span>${vila.join(', ')}</span><span>Vila</span></div>`:''}
+  <div class="row" style="margin-top:14px"><button class="btn" style="flex:1" data-act="schedit">Redigera schema</button><button class="btn" style="flex:1" data-act="pdfplan">Spara som PDF</button></div>`}
 let calM=null,calSel=null;
 const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
 function calView(){
@@ -3330,13 +3381,16 @@ const ACT={
   },
   restAdj:b=>{rest.end+=(+b.dataset.v)*1000;rest.total=Math.max(rest.total,Math.ceil((rest.end-Date.now())/1000));restTick()},
   restStop:()=>stopRest(),
-  setrest:b=>{S.rest=+b.dataset.v;save();render()},
+  setrest:b=>{S.rest=+b.dataset.v;save();render();if(!$('#sheet').hidden&&$('#sheet').dataset.k==='set')openSet()},
+  schedit:()=>{schEdit=true;render();$('#scroll').scrollTop=0},
+  schdone:()=>{schEdit=false;render();$('#scroll').scrollTop=0},
+  schset:()=>openSet(),
   addplan:b=>{const d=+b.dataset.d;picker(ex=>{S.plan[d].push(ex);save();render()})},
   rmplan:b=>{const d=+b.dataset.d,j=+b.dataset.j,lk=LK(d);if(j>0)lk[j-1]=!!(lk[j-1]&&lk[j]);lk.splice(j,1);S.plan[d].splice(j,1);save();render()},
   lk:b=>{const lk=LK(+b.dataset.d),j=+b.dataset.j;lk[j]=!lk[j];save();render()},
   link:(b,i)=>{const it=S.active.items[i];it.ln=!it.ln;save();render()},
   eff:(b,i,j)=>{const s=S.active.items[i].sets[j],r=+b.dataset.r;s.r=s.r===r?undefined:r;save();render()},
-  seteff:b=>{S.eff=b.dataset.v;save();render()},
+  seteff:b=>{S.eff=b.dataset.v;save();render();if(!$('#sheet').hidden&&$('#sheet').dataset.k==='set')openSet()},
   up:b=>{const p=S.plan[+b.dataset.d],j=+b.dataset.j,lk=LK(+b.dataset.d);lk[j-1]=lk[j]=false;if(j>1)lk[j-2]=false;[p[j-1],p[j]]=[p[j],p[j-1]];save();render()},
   delsess:b=>ask('Radera pass','Passet tas bort för gott.','Radera',()=>{delSession(b.dataset.id);render()}),
   grp:b=>{exG=b.dataset.g;render()},
