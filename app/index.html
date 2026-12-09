@@ -2758,7 +2758,7 @@ const SLOTS={4:[['Frukost','f',0.25],['Lunch','h',0.3],['Middag','h',0.3],['Mell
 function scaleMeal(t,kc){const isP=f=>{const d=food(f);return d.kcal&&d.p*4/d.kcal>0.45};let bp=0,bo=0;t.i.forEach(([f,g])=>{const k=food(f).kcal*g/100;if(isP(f))bp+=k;else bo+=k});
   const s=kc/((bp+bo)||1),sp=Math.max(0.6,Math.min(1.35,s)),so=bo?Math.max(0.5,Math.min(2.3,(kc-bp*sp)/bo)):1,sp2=bo?sp:Math.max(0.6,Math.min(1.9,s));
   return t.i.map(([f,g])=>{const fd=food(f);let x=g*(isP(f)?sp2:so);x=fd.u?Math.max(fd.por,Math.round(x/fd.por)*fd.por):Math.max(5,Math.round(x/5)*5);return {f,g:x}})}
-function mealPreparation(m){const own=String(m&&m.prep||m&&m.preparation||'').trim();if(own)return own;const dish=norm(m&&(m.dish||m.t)||''),has=x=>dish.includes(x);
+function mealPreparation(m){const own=String(m&&m.prep||m&&m.preparation||'').trim();if(own)return own;{const ms=mealSteps(m||{});if(ms.steps.length)return `Ca ${ms.min} min: `+ms.steps.join(' ')}const dish=norm(m&&(m.dish||m.t)||''),has=x=>dish.includes(x);
   if(has('smoothie')||has('shake'))return 'Ca 5 min: Lägg alla ingredienser i en mixer. Mixa 30–45 sekunder tills shaken är slät. Späd med vätska vid behov och drick direkt.';
   if(has('overnight'))return 'Ca 5 min + kylning: Blanda ingredienserna i en burk. Täck och låt stå i kyl 6–12 timmar. Rör om och toppa med bär före servering.';
   if(has('gröt'))return 'Ca 5 min: Koka havregryn och vätska under omrörning tills gröten är krämig. Lägg på bär och servera kvargen vid sidan.';
@@ -2771,6 +2771,56 @@ function mealPreparation(m){const own=String(m&&m.prep||m&&m.preparation||'').tr
   if(has('kyckling'))return 'Ca 20 min: Koka tillbehöret enligt förpackningen. Stek eller ugnsbaka kycklingen tills den är helt genomstekt, minst 72 °C. Lägg upp med grönsaker och sås enligt planen.';
   if(has('sallad')||has('bowl')||has('wrap')||has('tacos')||has('smörgås')||has('bagel'))return 'Ca 10–15 min: Tillaga eventuell proteinråvara genomvarm. Skölj och skär grönsakerna, fördela alla ingredienser enligt mängderna i planen och servera direkt.';
   return 'Ca 15–20 min: Förbered grönsakerna. Tillaga protein och kolhydratkälla enligt förpackningen eller vanlig metod, och använd mängderna i planen när du lägger upp.'}
+/* ---------- tillagning steg för steg ---------- */
+const CARB={ris:[2.6,'15–18 min'],fullkornsris:[2.6,'25 min'],pasta:[2.4,'10 min'],fullkornspasta:[2.4,'12 min'],bulgur:[2.7,'12 min'],quinoa:[2.7,'15 min'],couscous:[2.5,'5 min'],nudlar:[2.4,'4 min'],matvete:[2.4,'12 min'],korngryn:[2.5,'20 min']};
+const lst=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' och '+a[a.length-1];
+const fnm=x=>x.n.replace(/ \(.*?\)/g,'').replace(/, .*$/,'');
+const lc=t=>t.charAt(0).toLowerCase()+t.slice(1);
+const amtOf=it=>{const x=food(it.f),g=num(it.g);return x.u?`${Math.max(1,Math.round(g/x.por))} st`:`${r0(g)} g`};
+function mealSteps(m){const its=(m.items||[]).map(it=>({it,x:food(it.f),id:it.f})).filter(o=>num(o.it.g)>0);if(!its.length)return {min:0,steps:[]};
+  const dish=norm(m.dish||m.t||''),has=w=>dish.includes(w),N=o=>`${amtOf(o.it)} ${lc(fnm(o.x))}`,ids=new Set(its.map(o=>o.id));
+  const pick=f=>its.filter(f),cat=c=>o=>o.x.cat===c;
+  const oil=pick(o=>['olivolja','rapsolja','smor'].includes(o.id)),fat=oil.length?` i ${N(oil[0])}`:' i lite olja';
+  if(has('shake')||has('smoothie')){const L=its.filter(o=>!['frystabar'].includes(o.id)||true).map(N);return {min:5,steps:[`Lägg ${lst(L)} i en mixer.`,'Mixa 30–45 sekunder tills det är slätt.','Späd med lite vatten om den blir för tjock och drick direkt.']}}
+  if(has('overnight')){return {min:5,steps:[`Blanda ${lst(its.filter(o=>!['blabar','frystabar','jordgubbar','banan'].includes(o.id)).map(N))} i en burk med lock.`,'Ställ i kylen över natten, minst 6 timmar.',`Rör om och toppa med ${lst(its.filter(o=>['blabar','frystabar','jordgubbar','banan'].includes(o.id)).map(N))||'bär'} på morgonen.`]}}
+  if(has('gröt')&&ids.has('havre')){const liq=pick(o=>['mjolk','mjolk3','havredryck','sojadryck'].includes(o.id)),top=pick(o=>!['havre','mjolk','mjolk3','havredryck','sojadryck'].includes(o.id));
+    return {min:8,steps:[`Koka ${N(its.find(o=>o.id==='havre'))} med ${liq.length?lst(liq.map(N)):'ca 2,5 dl vatten'} på medelvärme.`,'Rör om hela tiden i 3–5 minuter tills gröten är krämig.',top.length?`Lägg upp och toppa med ${lst(top.map(N))}.`:'Lägg upp och servera.']}}
+  const st=[];let min=5;
+  const carbs=pick(o=>CARB[o.id]),pot=pick(o=>['potatis','sotpotatis','gnocchi','pommes','potatismos'].includes(o.id));
+  carbs.forEach(o=>{const [k,t]=CARB[o.id],dry=Math.round(num(o.it.g)/k/5)*5;st.push(`Koka ${dry} g ${lc(fnm(o.x))} (torr vikt, blir ${amtOf(o.it)} kokt) enligt förpackningen, ca ${t}.`);min=Math.max(min,parseInt(t)+5)});
+  pot.forEach(o=>{if(o.id==='potatis'){st.push(`Koka ${N(o)} i saltat vatten ca 20 min tills den är mjuk.`);min=Math.max(min,25)}else if(o.id==='sotpotatis'){st.push(`Skär ${N(o)} i klyftor, ringla över olja och baka i ugnen på 225 °C i 25 min.`);min=Math.max(min,30)}else if(o.id==='pommes'){st.push(`Baka ${N(o)} i ugnen på 225 °C ca 20 min.`);min=Math.max(min,25)}else if(o.id==='gnocchi'){st.push(`Koka ${N(o)} 2–3 min tills de flyter upp.`)}else st.push(`Värm ${N(o)}.`)});
+  const raw=has('sallad')||has('bowl')||has('wrap')||has('tacos')||has('smörgås')||has('macka')||has('bagel')||has('burrito');
+  const P=pick(cat('Kött och fisk')).concat(pick(o=>['tofu','tempeh','halloumi','quorn','sojafars','vegobullar','falafel','agg','aggvita'].includes(o.id)));
+  P.forEach(o=>{const id=o.id,n=N(o);
+    if(['kyckling','kycklinglar','kalkon','flaskfile'].includes(id)){st.push(`Skär ${n} i bitar och stek${fat} på medelhög värme 6–8 min tills den är genomstekt${id.startsWith('kyckling')||id==='kalkon'?' (minst 72 °C inuti)':''}.`);min=Math.max(min,20)}
+    else if(['notkott','lammfile'].includes(id)&&(has('kalops')||has('gryta')||has('stuvning'))){const lng=has('kalops');st.push(`Skär ${n} i tärningar och bryn dem${fat} i en gryta.`);st.push(`Häll på ca 3 dl vatten eller buljong${lng?', lägg i 1 lagerblad och 5 kryddpepparkorn,':''} och låt puttra under lock ${lng?'ca 1,5 timme tills köttet är mört':'20–30 min'}.`);min=Math.max(min,lng?100:40)}
+    else if(['notkott','lammfile','flaskkotlett'].includes(id)){st.push(`Salta och peppra ${n}. Stek${fat} 2–4 min per sida, låt vila 5 min och skiva.`);min=Math.max(min,20)}
+    else if(['notfars5','notfars10','notfars15','blandfars','viltfars','sojafars','quorn'].includes(id)){st.push(`Bryn ${n}${fat} i en het panna 5–7 min. Smula sönder den medan den steks.`);min=Math.max(min,20)}
+    else if(['lax','torsk','sej','makrill'].includes(id)){st.push(`Lägg ${n} i en ugnsform, salta och peppra. Baka i ugnen på 200 °C i 12–15 min tills fisken delar sig lätt.`);min=Math.max(min,25)}
+    else if(id==='rakor')st.push(`Tina ${n} och låt dem rinna av.`);
+    else if(id==='tonfisk')st.push(`Låt ${n} rinna av.`);
+    else if(['agg','aggvita'].includes(id)){if(has('omelett')||has('äggröra')||has('ägg och')||has('äggfrukost')){st.push(`Vispa ${n} med en nypa salt och stek på medelvärme under omrörning tills äggen stelnat.`);min=Math.max(min,10)}else{st.push(`Koka ${n} 8 min, kyl i kallt vatten och skala.`);min=Math.max(min,12)}}
+    else if(['tofu','tempeh','halloumi'].includes(id)){st.push(`Skär ${n} i bitar och stek${fat} 3–4 min per sida tills de får färg.`);min=Math.max(min,15)}
+    else if(['bacon'].includes(id))st.push(`Stek ${n} knaprigt.`);
+    else if(['skinka','kalkonpal','kycklingpal','roktlax','leverpastej','sill'].includes(id)){}
+    else {st.push(`Värm ${n} i panna eller ugn enligt förpackningen.`);min=Math.max(min,15)}});
+  const beans=pick(o=>['linser','kikartor','bonor','svartabonor','vitabonor','edamame'].includes(o.id));if(beans.length)st.push(`Skölj ${lst(beans.map(N))} och låt rinna av.`);
+  const veg=pick(cat('Grönsaker')).filter(o=>!['krossade','oliver','majs'].includes(o.id)),sauce=pick(o=>['krossade','tomatsas','gradde','creme'].includes(o.id)||o.x.cat==='Såser och övrigt');
+  if(veg.length){const boil=veg.filter(o=>['broccoli','blomkal','gronabonor','sparris','arter'].includes(o.id)),fry=veg.filter(o=>['wok','paprika','champinjoner','lok','zucchini','aubergine','morot','vitkal'].includes(o.id)&&!raw),fresh=veg.filter(o=>!boil.includes(o)&&!fry.includes(o));
+    if(fry.length)st.push(`${P.length?'Lägg i':'Stek'} ${lst(fry.map(N))}${P.length?' och stek 3–4 min till':fat+' 4–5 min'}.`);
+    if(boil.length)st.push(`Koka eller ånga ${lst(boil.map(N))} 4–5 min.`);
+    if(fresh.length)st.push(`Skölj och skär ${lst(fresh.map(N))}.`)}
+  if(sauce.length){const hot=sauce.filter(o=>['krossade','tomatsas','gradde','creme'].includes(o.id));if(hot.length){st.push(`Häll i ${lst(hot.map(N))} och låt sjuda 5 min. Smaka av med salt, peppar och kryddor.`);min=Math.max(min,20)}}
+  const bread=pick(o=>['brod','surdeg','knacke','rostbrod','bagel','pita','tortilla','hamburgerbrod','riskaka'].includes(o.id));
+  if(bread.length)st.push(`${bread.some(o=>['tortilla','pita'].includes(o.id))?'Värm':'Rosta gärna'} ${lst(bread.map(N))}.`);
+  const used=new Set(st.join(' ').split(/\s+/)),rest=its.filter(o=>!carbs.includes(o)&&!pot.includes(o)&&!P.includes(o)&&!veg.includes(o)&&!sauce.includes(o)&&!bread.includes(o)&&!beans.includes(o)&&!oil.includes(o));
+  const cold=!carbs.length&&!pot.length&&!st.length;
+  if(cold){const pk=rest.filter(o=>o.id==='pannkakor');if(pk.length)st.push(`Värm ${lst(pk.map(N))} i en stekpanna eller i mikron.`);const base=rest.filter(o=>o.x.cat==='Mejeri och ägg'&&!pk.length),top=rest.filter(o=>!base.includes(o)&&!pk.includes(o));
+    if(base.length)st.push(`Lägg upp ${lst(base.map(N))} i en skål.`);if(top.length)st.push(`${base.length?'Toppa med':'Ta fram'} ${lst(top.map(N))}.`);st.push('Klart att äta.');return {min:5,steps:st}}
+  const DR=['mjolk','mjolk3','juice','havredryck','sojadryck','kaffe','proteindryck'],drink=rest.filter(o=>DR.includes(o.id)),rest2=rest.filter(o=>!DR.includes(o.id));
+  if(rest2.length)st.push(`${bread.length?'Lägg på':'Servera med'} ${lst(rest2.map(N))}.`);if(drink.length)st.push(`Drick ${lst(drink.map(N))} till.`);
+  st.push(raw?(bread.length?'Fyll brödet eller lägg upp allt på tallriken och servera direkt.':'Fördela allt i en skål eller på en tallrik och servera direkt.'):'Lägg upp allt på en tallrik. Smaka av med salt, peppar och gärna örter.');
+  return {min:Math.round(min/5)*5,steps:st}}
 function withPreparation(m){return Object.assign({},m,{prep:mealPreparation(m)})}
 function suggestDay(o){o._av=o._av||avoidOf(o);const K=num(o.kcal)||2000,P=num(o.p)||Math.round(K*0.075),sl=SLOTS[o.n]||SLOTS[4],rand=o.rand||Math.random;let best=null;
   for(let k=0;k<260;k++){const used=new Set(),ms=sl.map(([n,s,sh])=>{const typ=t=>(t.s===s||(s==='s'&&t.s==='p'))&&!used.has(t.n);let pool=MEALT.filter(t=>typ(t)&&mealOk(t,o));if(!pool.length)pool=MEALT.filter(t=>typ(t)&&(!o.veg||t.v));if(!pool.length)pool=MEALT.filter(typ);const t=pool[Math.floor(rand()*pool.length)],items=scaleMeal(t,K*sh);used.add(t.n);return withPreparation({n,t:t.n,items})});
@@ -3021,16 +3071,41 @@ function pdfDiet(p,who){const d=p.data||{},doc=new Pdf(p.title||'Kostplan').add(
   const dayNut=ms=>(ms||[]).reduce((a,m)=>{const n=mealNut(m);a.kcal+=n.kcal;a.p+=n.p;a.c+=n.c;a.f+=n.f;return a},{kcal:0,p:0,c:0,f:0});
   if(canComplete){doc.need(44);doc.rect(PM,doc.y,PW-2*PM,36,[245,248,241]);doc.para(PM+10,`${recovered?'Energi- och proteinmålet har återställts från klientens profil. ':''}Den äldre textplanen har kompletterats till en beräknad sjudagarsmeny med livsmedel, mängder och näringsvärden. Joachim kontrollerar alltid livsmedelsval, allergier och portionsstorlekar.`,{size:8.8,c:[61,67,58],maxw:PW-2*PM-20});doc.y+=48}
   else if(!(d.week&&d.week.length)){doc.need(34);doc.rect(PM,doc.y,PW-2*PM,26,[245,248,241]);doc.para(PM+10,'Samma dagsmeny gäller måndag–söndag. Skapa en veckomeny i kostplansredigeraren om dagarna ska variera.',{size:9,c:[61,67,58],maxw:PW-2*PM-20});doc.y+=38}
-  pdfH(doc,'Veckans översikt');pdfTable(doc,[['Dag',88],['Energi',92,'right'],['Protein',105,'right'],['Kolhydrater',120,'right'],['Fett',110,'right']],days.map((ms,i)=>{const n=dayNut(ms);return [DAYS[i],n.kcal?`${r0(n.kcal)} kcal`:'Ej angivet',n.p?`${r0(n.p)} g`:'Ej angivet',n.c?`${r0(n.c)} g`:'Ej angivet',n.f?`${r0(n.f)} g`:'Ej angivet']}));
-  days.forEach((ms,i)=>{doc.need(90);pdfH(doc,DAYS[i],`${(ms||[]).length} måltider`);let anyValue=false;
-    (ms||[]).filter(m=>(m.items||[]).length||(m.t||'').trim()||(m.dish||'').trim()).forEach(m=>{const items=m.items||[],n=mealNut(m),hasValue=n.kcal||n.p||n.c||n.f;anyValue=anyValue||!!hasValue;
-      pdfH(doc,m.n||'Måltid',hasValue?nutLine(n):'Näringsvärden saknas');if(m.dish){doc.need(18);doc.text(PM+12,doc.y+4,m.dish,{size:11,bold:1,c:GREEN});doc.y+=16}
-      if(items.length)pdfTable(doc,[['Livsmedel',190],['Mängd',75,'right'],['kcal',55,'right'],['Protein',65,'right'],['Kolh.',65,'right'],['Fett',65,'right']],items.map(it=>{const f=food(it.f),nn=nut([it]);return [f.n,f.u?r0(num(it.g)/f.por)+' st ('+r0(num(it.g))+' g)':r0(num(it.g))+' g',String(r0(nn.kcal)),r0(nn.p)+' g',r0(nn.c)+' g',r0(nn.f)+' g']}));
-      const prep=mealPreparation(m);if(prep){doc.need(30);doc.para(PM+12,'Tillagning: '+prep,{size:9.2,c:[50,54,48],maxw:PW-2*PM-12});doc.y+=8}if(m.t){doc.para(PM+12,m.t,{size:9.5,c:MUT,maxw:PW-2*PM-12});doc.y+=8}if(!hasValue){doc.para(PM+12,'Komplettera livsmedel, mängder och näringsvärden innan planen används.',{size:8.5,c:[180,92,30],maxw:PW-2*PM-12});doc.y+=7}});
-    const tot=dayNut(ms);doc.need(42);doc.rect(PM,doc.y,PW-2*PM,32,DARK);doc.text(PM+12,doc.y+20,`${DAYS[i]} totalt`,{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-12,doc.y+20,anyValue?nutLine(tot):'Näringsvärden saknas',{size:9,c:[255,255,255],align:'right'});doc.y+=48});
-  const {by,amt}=shopList(p),rows=Object.entries(by).flatMap(([c,L])=>L.map(([x,g])=>[x.n.replace(/ \(.*\)/,''),c,amt(x,g)]));if(rows.length){pdfH(doc,'Inköpslista för en vecka');pdfTable(doc,[['Livsmedel',300],['Kategori',140],['Mängd',75,'right']],rows)}
-  if(d.tips){pdfH(doc,'Tips och regler');String(d.tips).split(/\n/).filter(x=>x.trim()).forEach(t=>doc.para(PM+10,'•  '+t.trim(),{size:10,c:[50,54,48],maxw:PW-2*PM-10}));doc.y+=6}
-  doc.para(PM,'Näringsvärdena är ungefärliga. Kött och fisk är angivet i rå vikt, ris, pasta och potatis i kokt vikt. Hör av dig om något inte passar, så justerar vi planen.',{size:8.5,c:MUT});
+  {const av=days.reduce((a,ms)=>{const n=dayNut(ms);a.p+=n.p/7;a.c+=n.c/7;a.f+=n.f/7;return a},{p:0,c:0,f:0}),prot=av.p||0,kolh=av.c||0,fett=av.f||0,sumE=prot*4+kolh*4+fett*9;
+   if(sumE>0){const bw=PW-2*PM,y=doc.y;let x=PM;[[prot*4,[46,196,182],'Protein'],[kolh*4,[242,194,0],'Kolhydrater'],[fett*9,[255,154,61],'Fett']].forEach(([e,c,l])=>{const w=bw*e/sumE;doc.rect(x,y,w,9,c);x+=w});
+     doc.text(PM,y+22,`Protein ${Math.round(prot*400/sumE)} %   ·   Kolhydrater ${Math.round(kolh*400/sumE)} %   ·   Fett ${Math.round(fett*900/sumE)} %`,{size:8.5,c:MUT});doc.text(PW-PM,y+22,`${days[0].length} måltider per dag`,{size:8.5,c:MUT,align:'right'});doc.y+=40}}
+  pdfH(doc,'Veckan i korthet');
+  {const g=7,cw=(PW-2*PM-3*g)/4,cells=days.map((ms,i)=>({t:DAYS[i],k:r0(dayNut(ms).kcal),L:(ms||[]).map(m=>m.dish||m.n||'Måltid')}));
+   const hOf=c=>22+c.L.reduce((a,l)=>a+doc.wrap('· '+l,8,0,cw-16).length*10.5,0)+6;
+   for(let r=0;r<2;r++){const row=cells.slice(r*4,r*4+4),h=Math.max(...row.map(hOf),r?60:0);doc.need(h+8);
+     row.forEach((c,k)=>{const x=PM+k*(cw+g),y=doc.y;doc.rect(x,y,cw,h,[243,246,236]);doc.rect(x,y,cw,2,[182,247,0]);doc.text(x+8,y+15,c.t,{size:10,bold:1});doc.text(x+cw-8,y+15,c.k?c.k+' kcal':'',{size:7.5,c:MUT,align:'right'});
+       let yy=y+28;c.L.forEach(l=>doc.wrap('· '+l,8,0,cw-16).forEach(w=>{doc.text(x+8,yy,w,{size:8,c:[58,61,54]});yy+=10.5}))});
+     if(r===1){const x=PM+3*(cw+g),y=doc.y;doc.rect(x,y,cw,h,DARK);doc.text(x+8,y+16,'Inköpslista',{size:10,bold:1,c:[182,247,0]});doc.wrap('Allt för veckan finns på sista sidan, sorterat efter butikens avdelningar.',8,0,cw-16).forEach((w,j)=>doc.text(x+8,y+30+j*10.5,w,{size:8,c:[230,233,226]}))}
+     doc.y+=h+g}}
+  const GEN=/^Ca [^:]{0,20}min/;
+  days.forEach((ms,i)=>{doc.add();doc.header(false);const tot=dayNut(ms),L=(ms||[]).filter(m=>(m.items||[]).length||(m.dish||'').trim()||(m.t||'').trim());
+    doc.text(PM,doc.y+20,DAYS[i],{size:24,bold:1});doc.text(PW-PM,doc.y+20,`${L.length} måltider · ca ${r0(tot.kcal)} kcal`,{size:9,c:MUT,align:'right'});doc.y+=36;
+    L.forEach(m=>{const n=mealNut(m),items=(m.items||[]).filter(it=>num(it.g)>0),own=String(m.prep||m.preparation||'').trim(),ms2=mealSteps(m),steps=own&&!GEN.test(own)?[own]:ms2.steps,lw=165,rx=PM+lw+22,rw=PW-PM-rx;
+      const sL=steps.map((t,k)=>doc.wrap(t,8.8,0,rw-16)),ingH=items.length*13+22,stH=22+sL.reduce((a,l)=>a+l.length*11.6+3,0)+(m.t?doc.wrap(m.t,8.5,0,rw).length*11+4:0),bodyH=Math.max(ingH,stH),h=40+bodyH+22;
+      doc.need(h+10);const y=doc.y,W=PW-2*PM;
+      doc.rect(PM,y,W,h,[226,230,220]);doc.rect(PM+0.8,y+0.8,W-1.6,h-1.6,[255,255,255]);doc.rect(PM+0.8,y+0.8,W-1.6,36,[243,246,236]);
+      doc.text(PM+12,y+14,String(m.n||'Måltid').toUpperCase(),{size:7.5,bold:1,c:GREEN});doc.text(PM+12,y+29,m.dish||m.n||'Måltid',{size:12,bold:1});
+      doc.text(PW-PM-12,y+14,(ms2.min&&!(own&&!GEN.test(own))?`ca ${ms2.min} min`:''),{size:7.5,c:MUT,align:'right'});
+      doc.text(PM+12,y+54,'DU BEHÖVER',{size:7,bold:1,c:MUT});items.forEach((it,k)=>{const yy=y+68+k*13;doc.text(PM+52,yy,amtOf(it),{size:8.5,c:MUT,align:'right'});doc.text(PM+58,yy,fnm(food(it.f)),{size:8.5})});
+      doc.line(rx-11,y+46,rx-11,y+40+bodyH,[226,230,220],0.6);
+      doc.text(rx,y+54,'GÖR SÅ HÄR',{size:7,bold:1,c:MUT});let yy=y+68;sL.forEach((ls,k)=>{if(steps.length>1){doc.rect(rx,yy-8,11,11,[182,247,0]);doc.text(rx+5.5,yy+0.5,String(k+1),{size:7,bold:1,c:[10,10,10],align:'center'})}ls.forEach(l=>{doc.text(rx+(steps.length>1?16:0),yy,l,{size:8.8,c:[42,45,39]});yy+=11.6});yy+=3});
+      if(m.t){doc.wrap(m.t,8.5,0,rw).forEach(l=>{doc.text(rx,yy+2,l,{size:8.5,c:MUT});yy+=11})}
+      doc.line(PM+12,y+h-22,PW-PM-12,y+h-22,[226,230,220],0.6);
+      doc.text(PM+12,y+h-8,(n.kcal?`${r0(n.kcal)} kcal`:'Näringsvärden saknas'),{size:8,bold:1});if(n.kcal)doc.text(PM+70,y+h-8,`${r0(n.p)} g protein · ${r0(n.c)} g kolh · ${r0(n.f)} g fett`,{size:8,c:MUT});
+      doc.y=y+h+10});
+    doc.need(60);{const y=doc.y,W=PW-2*PM;doc.rect(PM,y,W,52,DARK);doc.text(PM+14,y+18,`${DAYS[i]} totalt`,{size:10.5,bold:1,c:[182,247,0]});doc.text(PW-PM-14,y+19,`${r0(tot.kcal)}${kcal?` av ${r0(kcal)}`:''} kcal`,{size:13,bold:1,c:[255,255,255],align:'right'});
+      const bars=[['Protein',tot.p,prot,[46,196,182]],['Kolhydrater',tot.c,kolh,[242,194,0]],['Fett',tot.f,fett,[255,154,61]]],bw=(W-28-2*14)/3;
+      bars.forEach(([l,v,g2,c],k)=>{const x=PM+14+k*(bw+14);doc.text(x,y+33,l,{size:7.5,c:[163,166,156]});doc.text(x+bw,y+33,`${r0(v)}${g2?' / '+r0(g2):''} g`,{size:7.5,bold:1,c:[255,255,255],align:'right'});doc.rect(x,y+38,bw,4,[46,48,50]);if(g2||v)doc.rect(x,y+38,bw*Math.min(1,g2?v/g2:1),4,c)});doc.y=y+64}});
+  {const {by,amt}=shopList(p),C=Object.entries(by);if(C.length){doc.add();doc.header(false);doc.text(PM,doc.y+20,'Inköpslista för veckan',{size:22,bold:1});doc.y+=32;doc.para(PM,'Bocka av när du handlar. Kött och fisk står i rå vikt. Ris, pasta och potatis i tillagad vikt, så köp ungefär hälften så mycket torrvara.',{size:8.8,c:MUT});doc.y+=10;
+    const g=24,cw=(PW-2*PM-g)/2,col=[doc.y,doc.y];C.forEach(([c,L])=>{const h=20+L.length*14+12,k=col[0]<=col[1]?0:1;let y=col[k];if(y+h>PH-60){doc.add();doc.header(false);col[0]=col[1]=doc.y;y=doc.y}const x=PM+k*(cw+g);
+      doc.text(x,y+10,c,{size:10,bold:1,c:GREEN});doc.rect(x,y+15,cw,1.4,[182,247,0]);L.forEach(([f,gr],j)=>{const yy=y+30+j*14;{const c=[150,155,162];doc.line(x,yy-7.5,x+8,yy-7.5,c,0.8);doc.line(x+8,yy-7.5,x+8,yy+0.5,c,0.8);doc.line(x+8,yy+0.5,x,yy+0.5,c,0.8);doc.line(x,yy+0.5,x,yy-7.5,c,0.8)}doc.text(x+14,yy,f.n.replace(/ \(.*\)/,''),{size:8.8});doc.text(x+cw,yy,amt(f,gr),{size:8.8,c:MUT,align:'right'})});col[k]=y+h});doc.y=Math.max(...col)+6}}
+  if(d.tips){doc.need(60);pdfH(doc,'Tips och regler');String(d.tips).split(/\n/).filter(x=>x.trim()).forEach(t=>doc.para(PM+10,'•  '+t.trim(),{size:10,c:[50,54,48],maxw:PW-2*PM-10}));doc.y+=6}
+  doc.need(30);doc.para(PM,'Näringsvärdena är ungefärliga. Hör av dig om något inte passar, så justerar vi planen.',{size:8.5,c:MUT});
   return doc}
 function pdfProgram(p,who){if(p.kind==='diet')return pdfDiet(p,who);const d=p.data||{};return pdfTraining(p.title||'Träningsprogram',d.days||[],d.note,who,p.coach_name)}
 Object.assign(PACT,{
