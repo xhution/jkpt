@@ -1,0 +1,79 @@
+// JoachimKantola PT – mailar ett tränings- eller kostprogram som PDF till klienten.
+// Läggs in i Supabase → Edge Functions → Deploy a new function → namn: skicka-program
+// Behöver secret RESEND_API_KEY (och gärna MAIL_FROM) under Edge Functions → Secrets.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const esc = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Fel metod" }, 405);
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const resend = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("MAIL_FROM") || "Joachim Kantola PT <pt@joachimkantola.se>";
+    if (!resend) return json({ error: "RESEND_API_KEY saknas i Supabase" }, 500);
+
+    // Den som anropar måste vara inloggad tränare eller admin
+    const userDb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    const { data: u } = await userDb.auth.getUser();
+    if (!u?.user) return json({ error: "Inte inloggad" }, 401);
+    const { data: coach } = await userDb.rpc("is_coach");
+    if (!coach) return json({ error: "Bara tränare kan maila program" }, 403);
+
+    const body = await req.json().catch(() => ({}));
+    const { program_id, pdf, filename } = body as { program_id?: string; pdf?: string; filename?: string };
+    if (!program_id || typeof pdf !== "string" || pdf.length < 100 || pdf.length > 7_000_000) return json({ error: "Fel data" }, 400);
+
+    // Programmet läses med tränarens egna rättigheter, så det måste vara ett program hen får se
+    const { data: prog } = await userDb.from("programs").select("id,client_id,kind,title,coach_name").eq("id", program_id).maybeSingle();
+    if (!prog) return json({ error: "Programmet hittades inte" }, 404);
+    if (prog.client_id === u.user.id) return json({ error: "Du kan inte maila till dig själv här" }, 400);
+
+    const admin = createClient(url, service);
+    const { data: client } = await admin.from("profiles").select("email,name").eq("id", prog.client_id).maybeSingle();
+    if (!client?.email) return json({ error: "Klienten saknar e-postadress" }, 400);
+
+    const isDiet = prog.kind === "diet";
+    const first = (client.name || client.email.split("@")[0]).split(/[ ._-]/)[0];
+    const name = first.charAt(0).toUpperCase() + first.slice(1);
+    const coachName = prog.coach_name || "Joachim";
+    const what = isDiet ? "kostschema" : "träningsprogram";
+    const subject = `Ditt ${what}: ${prog.title}`;
+    const html = `<!doctype html><html lang="sv"><body style="margin:0;background:#f3f5ef;font-family:Helvetica,Arial,sans-serif;color:#141414">
+<div style="max-width:560px;margin:0 auto;padding:24px 16px">
+<div style="background:#0a0a0a;border-radius:16px 16px 0 0;padding:22px 24px;border-bottom:4px solid #b6f700">
+<div style="color:#b6f700;font-size:11px;font-weight:700;letter-spacing:1.5px">JOACHIM KANTOLA PT</div>
+<div style="color:#fff;font-size:24px;font-weight:800;margin-top:6px">Ditt nya ${esc(what)}</div></div>
+<div style="background:#fff;border-radius:0 0 16px 16px;padding:24px">
+<p style="font-size:16px;margin:0 0 12px">Hej ${esc(name)}!</p>
+<p style="font-size:15px;line-height:1.5;margin:0 0 12px">Här är ditt ${esc(what)} <b>${esc(prog.title)}</b>. Du hittar det som PDF i det här mailet${isDiet ? ", med veckomeny, recept och inköpslista" : ", med alla pass, vikter och QR-koder som visar övningarna i 3D"}.</p>
+<p style="font-size:15px;line-height:1.5;margin:0 0 20px">Det finns också i appen, där du kan logga ${isDiet ? "maten" : "passen"} och skriva till mig om något känns fel.</p>
+<a href="https://joachimkantola.se/app/" style="display:inline-block;background:#b6f700;color:#0a0a0a;font-weight:800;text-decoration:none;padding:14px 22px;border-radius:12px">Öppna appen</a>
+<p style="font-size:15px;margin:24px 0 0">Lycka till!<br>${esc(coachName)}</p></div>
+<p style="font-size:12px;color:#6e746a;text-align:center;margin:14px 0 0">Joachim Kantola · Personlig tränare och kostrådgivare · joachimkantola.se</p></div></body></html>`;
+
+    const fn = String(filename || `${prog.title}.pdf`).replace(/[\\/:*?"<>|]/g, "").slice(0, 120);
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resend}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from, to: [client.email], reply_to: u.user.email ? [u.user.email] : undefined,
+        subject, html, attachments: [{ filename: fn.endsWith(".pdf") ? fn : fn + ".pdf", content: pdf }],
+      }),
+    });
+    if (!r.ok) return json({ error: "Mailet kunde inte skickas", detail: (await r.text()).slice(0, 300) }, 502);
+    return json({ ok: true, to: client.email });
+  } catch (e) {
+    return json({ error: "Något gick fel", detail: String(e).slice(0, 300) }, 500);
+  }
+});
