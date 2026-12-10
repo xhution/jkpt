@@ -157,6 +157,10 @@ textarea{min-height:110px;font-size:14px}
 .tccam{display:flex;align-items:center;justify-content:center;cursor:pointer}
 .emorow{display:flex;justify-content:space-between;gap:4px}.emorow button{flex:1;font-size:26px;padding:8px 0;border:0;border-radius:12px;background:var(--bg);cursor:pointer;min-height:48px}.emorow button.on{background:rgba(182,247,0,.2)}
 .tcm{cursor:pointer;-webkit-user-select:text;user-select:text}
+#vabar{position:fixed;left:0;right:0;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:#f2c200;color:#111;font:600 14px Barlow,sans-serif}
+#vabar .vab{display:flex;gap:4px;flex-wrap:wrap}#vabar button{border:0;border-radius:99px;padding:5px 10px;background:rgba(0,0,0,.12);color:#111;font:700 13px Barlow,sans-serif;cursor:pointer;min-height:32px}#vabar .vax{background:#111;color:#f2c200}
+body.vaon .top{padding-top:calc(env(safe-area-inset-top,0px) + 78px)}
+.vah{display:flex;flex-direction:column;padding:12px 0 6px}.vah small{color:var(--mut);font-size:13px}.varow{display:flex;gap:6px;padding-bottom:12px;flex-wrap:wrap}.varow .btn{flex:1}
 .gear{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center}
 .wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}
 .wkd{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:12px;font-size:13px;color:var(--mut)}.wkd.tr{background:var(--card)}.wkd.td{outline:2px solid var(--acc);color:var(--ink);font-weight:700}
@@ -795,7 +799,7 @@ let DEEP=null;
 function deepAfter(){if(!DEEP||tab!=='ovn')return;if(Date.now()>DEEP.until){DEEP=null;return}const d=document.querySelector(`details.libi[data-exd="${CSS.escape(DEEP.id)}"]`);if(d&&!d.open){d.open=true;mountHolos(d);setTimeout(()=>d.scrollIntoView({block:'start'}),60)}}
 window.addEventListener('hashchange',openDeep);
 async function afterLogin(user){
-  ME=user;hideAuth();lsSet('jk.last',{id:user.id,email:user.email});PROF=PROF||lsGet(UK('prof'),null);showWho();
+  ME=user;hideAuth();lsSet('jk.last',{id:user.id,email:user.email});PROF=PROF||lsGet(UK('prof'),null);vaApply();showWho();
   const cS=lsGet(UK('state'),null),cH=lsGet(UK('sessions'),null),cs=lsGet(UK('sync'),{});
   PEND=lsGet(UK('pend'),{w:[],wd:[]});lastState=cs.lastState||'';lastTeam=cs.lastTeam||'';lastTS=cs.lastTS||{};TID=cs.TID||null;
   const legacy=!cS?{S:lsGet('lyft.state',null),H:lsGet('lyft.sessions',[])}:null;
@@ -804,7 +808,7 @@ async function afterLogin(user){
   setSync('wait');
   try{
     const [pr,sr,wr]=await Promise.all([sb.from('profiles').select('id,email,name,role').eq('id',ME.id).maybeSingle(),sb.from('user_state').select('data').eq('user_id',ME.id).maybeSingle(),sb.from('workouts').select('id,data').eq('user_id',ME.id).order('date',{ascending:false}).limit(5000)]);
-    ck(pr);ck(sr);ck(wr);PROF=pr.data||{role:'client',email:ME.email,name:(ME.email||'').split('@')[0]};lsSet(UK('prof'),PROF);showWho();
+    ck(pr);ck(sr);ck(wr);PROF=pr.data||{role:'client',email:ME.email,name:(ME.email||'').split('@')[0]};lsSet(UK('prof'),PROF);vaApply();showWho();
     const team=S.team;
     if(sr.data&&sr.data.data&&Array.isArray(sr.data.data.plan)){const la=S.active;S=Object.assign(defState(),sr.data.data);if(!S.active&&la&&PEND.w.length)S.active=la;lastState=JSON.stringify(stateOut())}
     else if(legacy&&legacy.S&&Array.isArray(legacy.S.plan)){S=Object.assign(defState(),legacy.S);if(legacy.S.team)S._legacyTeam=legacy.S.team;lastState=''}
@@ -871,6 +875,7 @@ async function acctSheet(){
   if(!ME)return;const p=PROF||{},adm=p.role==='admin';
   openSheet('Konto',`<div class="stack"><div class="signed"><span class="av on">${esc((dispName()[0]||'?').toUpperCase())}</span><span><b>Inloggad som ${esc(dispName())}</b><br><span class="mut sm">${esc(ME.email||'')}</span></span><span class="rtag ${esc(p.role||'client')}">${ROLE[p.role]||'Klient'}</span></div>${(()=>{const R=(a,t,sb2,x='')=>`<button class="arow" data-act="${a}"${x}><span><strong>${t}</strong><small>${sb2}</small></span><span class="chev">›</span></button>`,coach=p.role==='admin'||p.role==='coach',lead=p.role==='leader';
   return `<div class="agrp">${lead?'':R('mpopen','Min profil','Mål, mått, kost och skador')}${lead?'':R('remopen','Påminnelser','Lägg in passen i kalendern')}${coach?R('ptopen2','Mina klienter','Program, kostplaner, pass och mått'):''}${adm?R('invjump','Bjud in','Klienter, tränare och lagledare'):''}</div>
+  ${(PROF._real||PROF.role)==='admin'?`<div class="agrp"><div class="vah"><strong>Visa appen som</strong><small>Se menyer och sidor som en annan roll, med din egen data</small></div><div class="varow">${['client','coach','leader'].map(r=>`<button class="btn${PROF.role===r&&PROF._real?' pri':''}" data-act="viewas" data-v="${r}">${ROLE[r]}</button>`).join('')}</div>${PROF._real?`<button class="btn txt" style="margin-bottom:10px" data-act="viewas" data-v="">Avsluta, tillbaka som Admin</button>`:''}</div>`:''}
   ${lead?'':`<div class="agrp">${R('bkopen','Importera från annan app','Strong, Hevy eller FitNotes')}${R('bkopen','Säkerhetskopia','Spara eller läs in all din data')}${R((PT.progs||[]).length?'pdfopen':'pdfplan','Ladda ner mina PDF:er','Träningsprogram och kostschema')}</div>`}`})()}<label class="pf"><span>Namn som visas</span><input id="accn" value="${esc(p.name||'')}"></label><p class="mut sm" style="margin:0">${SYNC[syncK]||''}</p><button class="btn big alog" data-act="logout">Logga ut</button></div>${adm?`<h3 id="invh" style="margin:22px 0 6px">Bjud in en person</h3><div class="card stack" style="padding:12px"><label class="pf"><span>Behörighet</span><select id="invr"><option value="client">Klient</option><option value="coach">PT</option><option value="leader">Lagledare</option><option value="admin">Admin</option></select></label><input id="invn" placeholder="Namn, t.ex. Anna (valfritt)" aria-label="Namn"><button class="btn pri" data-act="invnew">Skapa inbjudan</button><div id="invout"></div><p class="mut sm" style="margin:0"><b>Klient:</b> egen träning, kost och det PT:n skickar. <b>PT:</b> gym- och kostdelen och Mina klienter. <b>Lagledare:</b> bara lagdelen och kan skapa lag. <b>Admin:</b> allt, även användare och roller.</p></div><h3 style="margin:22px 0 6px">Väntande inbjudningar</h3><div id="invlist"><p class="mut">Laddar…</p></div><h3 style="margin:22px 0 6px">Användare</h3><div id="ulist"><p class="mut">Laddar…</p></div>`:''}`);
   if(adm){loadUsers();loadInvites()}
 }
@@ -2739,6 +2744,13 @@ function render(){
 
 /* ---------- PT: program, kost, mått och kommentarer ---------- */
 let PT={progs:[],cmts:[]};
+/* visa appen som en annan roll (bara admin) */
+function vaApply(){if(!PROF)return;const real=PROF._real||PROF.role;let v='';try{v=sessionStorage.getItem('jk.viewas')||''}catch(e){}
+  if(real!=='admin'||!v||!ROLE[v]||v==='admin'){if(PROF._real){PROF.role=PROF._real;delete PROF._real}vaBar();return}PROF._real=real;PROF.role=v;vaBar()}
+function viewAs(r){if(!PROF)return;try{if(r)sessionStorage.setItem('jk.viewas',r);else sessionStorage.removeItem('jk.viewas')}catch(e){}vaApply();showWho();if(typeof closeSheet==='function')closeSheet();tab='idag';tSub='plan';tOpen=null;render();const sc=$('#scroll');if(sc)sc.scrollTop=0;toast(r?'Du ser nu appen som '+ROLE[r]:'Tillbaka i din vanliga vy')}
+function vaBar(){let b=document.getElementById('vabar');const on=PROF&&PROF._real;if(!on){if(b)b.remove();document.body.classList.remove('vaon');return}
+  if(!b){b=document.createElement('div');b.id='vabar';b.setAttribute('role','status');document.body.appendChild(b)}
+  b.innerHTML=`<span>👁 Du ser appen som <b>${ROLE[PROF.role]}</b></span><span class="vab">${['client','coach','leader'].filter(r=>r!==PROF.role).map(r=>`<button data-act="viewas" data-v="${r}">${ROLE[r]}</button>`).join('')}<button class="vax" data-act="viewas" data-v="">Avsluta</button></span>`;document.body.classList.add('vaon')}
 const isCoach=()=>!!(PROF&&(PROF.role==='coach'||PROF.role==='admin'));
 const uid8=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const WDS=['Mån','Tis','Ons','Tor','Fre','Lör','Sön'];
@@ -4038,6 +4050,7 @@ const ACT={
   schedit:()=>{schEdit=true;render();$('#scroll').scrollTop=0},
   schdone:()=>{schEdit=false;render();$('#scroll').scrollTop=0},
   schset:()=>openSet(),
+  viewas:b=>viewAs(b.dataset.v||''),
   bkopen:()=>{openSheet('Import och säkerhetskopia',backup())},
   invjump:()=>{const h=$('#invh');h&&h.scrollIntoView({behavior:'smooth'})},
   stab:b=>{statTab=b.dataset.v;render()},
