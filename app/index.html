@@ -503,6 +503,7 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 .sub3{margin:16px 0 8px;font-size:17px}.tagc.nofb{background:var(--org);color:#0a0a0a}.tipsd{margin-top:4px;margin-bottom:10px}
 .tchelp{margin-bottom:10px;border:1px solid var(--acc)}.chh{display:flex;gap:12px;align-items:flex-start}.chh>span{font-size:22px;line-height:1.2;width:28px;text-align:center}.chh b{display:block}.chh small{color:var(--mut);font-size:14px}
 .cd b.tm{background:#fff;border-radius:2px;width:10px}.cd b.tm.mt{background:#ff5fa2}.lgtm{background:#fff!important;border-radius:2px}.lgtm.mt{background:#ff5fa2!important}.tcard.mt{border-left-color:#ff5fa2}
+.tgseg{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -512,9 +513,9 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
   <div id="rest" aria-live="polite"><div class="fill" id="restFill"></div><div class="in"><div><div class="sm">Vila</div><div class="t" id="restT">1:30</div></div><div class="row"><button class="btn" data-act="restAdj" data-v="-15">−15</button><button class="btn" data-act="restAdj" data-v="15">+15</button><button class="btn" data-act="restStop">Hoppa över</button></div></div></div>
   <nav class="tabs" aria-label="Flikar">
     <button data-act="tab" data-t="idag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h20M5 7v10M8 5v14M16 5v14M19 7v10"/></svg>Idag<i class="live" id="liveDot" hidden></i></button>
-    <button data-act="tab" data-t="schema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>Schema</button>
+    <button data-act="tab" data-t="schema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg><span class="tlb">Schema</span></button>
     <button data-act="tab" data-t="kost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c-1.5-2-5-2.2-6.3.6-1.4 3 .3 8.4 2.6 10.9 1.2 1.3 2.4 1.2 3.7.5 1.3.7 2.5.8 3.7-.5 2.3-2.5 4-7.9 2.6-10.9C17 4.8 13.5 5 12 7z"/><path d="M12 7c0-2 1-3.5 3-4"/></svg>Kost</button>
-    <button data-act="tab" data-t="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M4 16l5-6 4 3 7-8"/></svg>Statistik</button>
+    <button data-act="tab" data-t="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M4 16l5-6 4 3 7-8"/></svg><span class="tlb">Statistik</span></button>
     <button data-act="tab" data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="15" r="1" fill="currentColor"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg>Kalender</button>
     <button data-act="tab" data-t="ovn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Övningar</button>
     <button data-act="tab" data-t="lag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m12 7 3.8 2.8-1.5 4.4H9.7L8.2 9.8z"/><path d="M12 3v4M20.5 9.5l-4.7.3M17 19l-2.7-4.8M7 19l2.7-4.8M3.5 9.5l4.7.3"/></svg>Lag</button>
@@ -1931,7 +1932,7 @@ function ovnView(){
   const segs=[['alla','Alla'],['bas','Bas'],['mina','Mina'],['gym','Gym'],['hemma','Hemma'],['sport','Sport']];
   return `<input id="exq" type="search" placeholder="Sök bland ${allEx().length} övningar" value="${esc(exQ)}" aria-label="Sök övning"><div class="seg3" style="margin-top:10px">${segs.map(([k,l])=>`<button class="${exSrc===k?'on':''}" data-act="exsrc" data-v="${k}" aria-pressed="${exSrc===k}">${l}</button>`).join('')}</div><div class="chips">${chips}</div><div class="chips eqch">${['Skivstång','Hantlar','Kabel','Maskin','Kettlebell','Band','Kroppsvikt'].map(q=>`<button class="btn${exEq===q?' on':''}" data-act="exeq" data-v="${q}">${q}</button>`).join('')}</div><div id="exlist">${exList()}</div><h2>Egen övning</h2><div class="card stack"><input id="cn" placeholder="Namn, t.ex. Bulgarian split squat" aria-label="Namn"><div class="row" style="flex-wrap:nowrap"><select id="ct" aria-label="Typ">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select><select id="cg" aria-label="Muskelgrupp">${GROUPS.map(g=>`<option>${g}</option>`).join('')}</select></div><button class="btn pri" data-act="addcustom">Skapa övning</button></div>`;
 }
-let exSrc='alla';
+let exSrc='alla',EXN=60;
 const BAS=new Set(['squat','goblet','front','dl','rdl','trapbar','sumodl','bench','dbbench','incdb','machpress','pecdeck','fly','pushup','dip','ohp','dbsp','lat','facepull','reardelt','shrug','row','dbrow','pulldown','cablerow','pullup','chin','invrow','backext','legpress','legext','legcurl','seatlegcurl','lunge','bwlunge','splitsq','bulgar','stepup','hip','bridge','hipabd','calf','bwsquat','curl','hammer','pushdown','skull','plank','splank','crunch','situp','deadbug','birddog','farmer','kbswing']);
 const isSport=e=>e.t==='sp'||e.g==='Sport';
 const HOME=()=>new Set(Object.values(POOL.hemma||{}).flat().concat(Object.values(POOL.kropp||{}).flat()));
@@ -1941,9 +1942,9 @@ function exList(){
   const xtra=e=>e.g+' '+((HOLO[e.id]||{}).mus||[]).join(' ')+' '+exEqOf(e)+' '+((TIPS[e.id]||[]).join(' '));const SC={};
   const l=allEx().filter(e=>{if(!src(e)||(exG&&e.g!==exG)||(exEq&&exEqOf(e)!==exEq))return false;if(!q)return true;const v=sScore(Q,e.n,xtra(e));SC[e.id]=v;return v>0}).sort((a,b)=>q?(SC[b.id]-SC[a.id]||(BAS.has(b.id)?1:0)-(BAS.has(a.id)?1:0)||a.n.length-b.n.length):exSrc==='bas'?(GROUPS.indexOf(a.g)-GROUPS.indexOf(b.g)||a.n.localeCompare(b.n,'sv')):exSrc==='mina'?(cnt[b.id]-cnt[a.id]):a.n.localeCompare(b.n,'sv'));
   if(!l.length){const dm=q?sDid(exQ,allEx().map(e=>e.n)):[];return `<p class="empty">${exSrc==='mina'&&!H.length?'Du har inte loggat några övningar än.':'Ingen övning matchar.'}</p>${dm.length?`<p class="mut sm" style="text-align:center">Menade du ${dm.map(n=>`<button class="btn txt dmb" data-act="exsugg" data-v="${esc(n)}">${esc(n)}</button>`).join(' ')}</p>`:''}${exSrc!=='alla'||exG||exEq?`<p style="text-align:center"><button class="btn" data-act="exclear">Sök i alla övningar</button></p>`:''}`}
-  let lastL='';const shown=q?l.slice(0,EXLIM):l;
+  let lastL='';const shown=q?l.slice(0,EXLIM):l.slice(0,EXN);
   return (q?`<p class="mut sm" style="margin:10px 0 4px">${l.length} träffar${l.length>EXLIM?`, visar de ${EXLIM} bästa`:''}</p>`:'')+shown.map(e=>{const L0=exSrc==='bas'?e.g:(e.n[0]||'').toUpperCase(),hdr=exSrc!=='mina'&&!q&&L0!==lastL?`<div class="exlet">${esc(L0)}</div>`:'';lastL=L0;const lf=cnt[e.id]?lastFor(e.id):null;return hdr+(()=>{const b=bestFor(e.id),hs=H.filter(s=>s.items.some(it=>it.ex===e.id)).slice(0,6),cu=(S.custom||[]).some(c=>c.id===e.id);
-    return `<details class="card libi" data-exd="${esc(e.id)}"><summary><span class="lrow">${thumb(e)}<span><strong>${sMark(e.n,Q)}</strong>${BAS.has(e.id)&&exSrc!=='bas'?'<span class="basb">BAS</span>':''}${(HOLO[e.id]||{}).mus?`<br><span class="musl">${esc(HOLO[e.id].mus.slice(0,3).join(' · '))}</span>`:''}<br><span class="tag">${esc(e.g)}${exEqOf(e)&&exEqOf(e)!==e.g?' · '+esc(exEqOf(e)):''}${lf?` · senast ${esc(summ(e.t,lf.sets))}`:''}</span>${b?`<br><span class="tag">Rekord ${esc(fmt(e.t,b.set))}${cnt[e.id]?` · ${cnt[e.id]} pass`:''}</span>`:''}</span></span>${b&&Date.now()-new Date(b.date)<30*864e5?'<span class="prchip">PR</span>':''}</summary><div style="margin-top:10px">${demo(e)}</div>${hs.length?hs.map(s=>{const it=s.items.find(i=>i.ex===e.id);return `<div class="hitem"><span class="mut sm">${fdate(s.date)}</span><div>${esc(summ(e.t,it.sets))}</div></div>`}).join(''):'<p class="mut">Inte loggad än.</p>'}${e.t!=='c'&&e.t!=='sp'?`<button class="btn" style="margin-top:8px" data-act="progex" data-ex="${esc(e.id)}">Progression: ${{double:'dubbel',linear:'linjär',step:'öka stegvis',none:'ingen'}[prog(e.id).r]}</button>`:''}${cu?`<button class="btn txt" data-act="delcustom" data-id="${esc(e.id)}">Ta bort egen övning</button>`:''}</details>`})()}).join('');
+    return `<details class="card libi" data-exd="${esc(e.id)}"><summary><span class="lrow">${thumb(e)}<span><strong>${sMark(e.n,Q)}</strong>${BAS.has(e.id)&&exSrc!=='bas'?'<span class="basb">BAS</span>':''}${(HOLO[e.id]||{}).mus?`<br><span class="musl">${esc(HOLO[e.id].mus.slice(0,3).join(' · '))}</span>`:''}<br><span class="tag">${esc(e.g)}${exEqOf(e)&&exEqOf(e)!==e.g?' · '+esc(exEqOf(e)):''}${lf?` · senast ${esc(summ(e.t,lf.sets))}`:''}</span>${b?`<br><span class="tag">Rekord ${esc(fmt(e.t,b.set))}${cnt[e.id]?` · ${cnt[e.id]} pass`:''}</span>`:''}</span></span>${b&&Date.now()-new Date(b.date)<30*864e5?'<span class="prchip">PR</span>':''}</summary><div style="margin-top:10px">${demo(e)}</div>${hs.length?hs.map(s=>{const it=s.items.find(i=>i.ex===e.id);return `<div class="hitem"><span class="mut sm">${fdate(s.date)}</span><div>${esc(summ(e.t,it.sets))}</div></div>`}).join(''):'<p class="mut">Inte loggad än.</p>'}${e.t!=='c'&&e.t!=='sp'?`<button class="btn" style="margin-top:8px" data-act="progex" data-ex="${esc(e.id)}">Progression: ${{double:'dubbel',linear:'linjär',step:'öka stegvis',none:'ingen'}[prog(e.id).r]}</button>`:''}${cu?`<button class="btn txt" data-act="delcustom" data-id="${esc(e.id)}">Ta bort egen övning</button>`:''}</details>`})()}).join('')+(!q&&l.length>EXN?`<button class="btn big" style="margin-top:10px;width:100%" data-act="exmore">Visa fler (${l.length-EXN} kvar)</button>`:'');
 }
 /* ---------- statistik ---------- */
 const pad2=n=>String(n).padStart(2,'0');
@@ -3427,8 +3428,13 @@ const VIEWS={ai:aiView,chat:chatView,kost:kostView,pt:ptView,idag:idagView,schem
 const ALLTABS=['idag','schema','kost','stat','hist','ovn','lag'];
 function tabsFor(){const r=(PROF&&PROF.role)||'client';if(r==='admin')return ALLTABS;if(r==='leader'||r==='youth')return ['lag','hist'];
   return ['idag','schema','kost','stat','hist','ovn']}
+/* Flikgrupper: Träning = Schema + Övningar, Framsteg = Statistik + Kalender */
+const TGROUPS=[['schema','ovn','Träning',[['schema','Schema'],['ovn','Övningar']]],['stat','hist','Framsteg',[['stat','Statistik'],['hist','Kalender']]]];
+const tGroup=()=>{const al=tabsFor();return TGROUPS.find(g=>(tab===g[0]||tab===g[1])&&al.includes(g[0])&&al.includes(g[1]))};
+const tGroupSeg=()=>{const g=tGroup();return g?`<div class="seg tgseg" role="tablist">${g[3].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-t="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`:''};
 function applyTabs(){const al=tabsFor(),nav=document.querySelector('.tabs');if(!nav)return;let n=0;
-  nav.querySelectorAll('[data-t]').forEach(b=>{const on=al.includes(b.dataset.t);b.hidden=!on;if(on)n++});
+  const hid=new Set();TGROUPS.forEach(([a,b,l])=>{const both=al.includes(a)&&al.includes(b),btn=nav.querySelector(`[data-t="${a}"] .tlb`);if(both)hid.add(b);if(btn)btn.textContent=both?l:(a==='schema'?'Schema':'Statistik')});
+  nav.querySelectorAll('[data-t]').forEach(b=>{const on=al.includes(b.dataset.t)&&!hid.has(b.dataset.t);b.hidden=!on;if(on)n++});
   nav.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;nav.hidden=n<=1;document.body.classList.toggle('notabs',n<=1)}
 function render(){
   if(!VIEWS[tab])tab='idag';
@@ -3436,7 +3442,7 @@ function render(){
   applyTabs();
   ro.disconnect();
   $('#ttl').textContent=tab==='idag'&&S.active?'Träning':TITLES[tab];
-  $('#main').innerHTML=a2hsBanner()+VIEWS[tab]();
+  $('#main').innerHTML=a2hsBanner()+tGroupSeg()+VIEWS[tab]();
   roApply();
   if(tab==='stat')drawStats();
   if(tab==='lag'&&tSub==='spel'&&TID)peopleBox();
@@ -3446,7 +3452,7 @@ function render(){
   if(tab==='chat')chatStart(ME.id);else if(!(tab==='pt'&&ptSub==='chatt'))chatStop();
   deepAfter();if(tab==="stat"&&statTab==="kropp"&&(S.photos||[]).length)setTimeout(()=>phLoad(S.photos),0);
   mountHolos();
-  document.querySelectorAll('.tabs button').forEach(b=>{if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  {const g=tGroup(),cur=g?g[0]:tab;document.querySelectorAll('.tabs button').forEach(b=>{if(b.dataset.t===cur)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
   $('#liveDot').hidden=!S.active;tickEl();
 }
 
@@ -5149,6 +5155,7 @@ Object.assign(PACT,{
 });
 
 Object.assign(PACT,{tcalopen:async b=>{const t=b.dataset.t,id=b.dataset.id;if(t&&TID!==t&&TEAMS.some(x=>x.id===t)){await flush();TID=t;S.teamId=t;S.team=null;lastTS={};lastTeam='';tOpen=null;await teamPull(true);save()}tOpen=id;tSub='plan';tab='lag';render();$('#scroll').scrollTop=0}});
+Object.assign(PACT,{exmore:()=>{EXN+=100;const y=$('#scroll').scrollTop;render();$('#scroll').scrollTop=y}});
 /* Pushaviseringar */
 let CHATLINK=null,GOLINK=null;try{const q=new URLSearchParams(location.search);CHATLINK=q.get('chat');GOLINK=q.get('go')}catch(e){}
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -5221,7 +5228,7 @@ function start(d){
 }
 const ACT={
   ...TACT,
-  tab:b=>{tab=b.dataset.t;try{localStorage.setItem('lyft.tab',tab)}catch(e){}render();$('#scroll').scrollTop=0},
+  tab:b=>{const g0=TGROUPS.find(g=>g[0]===b.dataset.t);if(g0&&b.closest('.tabs')&&tab!==g0[0]&&tab!==g0[1]){const last=lsGet('jk.tg.'+g0[0],g0[0]);tab=tabsFor().includes(last)?last:g0[0]}else tab=b.dataset.t;{const g1=TGROUPS.find(g=>g[0]===tab||g[1]===tab);if(g1)lsSet('jk.tg.'+g1[0],tab)}try{localStorage.setItem('lyft.tab',tab)}catch(e){}render();$('#scroll').scrollTop=0},
   start:b=>start(+b.dataset.d),
   tick:(b,i,j)=>{
     try{if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)actx=new AC()}actx&&actx.state==='suspended'&&actx.resume()}catch(e){}
