@@ -2917,8 +2917,10 @@ const sTot=s=>s.blocks.reduce((a,b)=>a+num(b.min),0);
 const tImg=d=>d.img?(RLY[d.id]?`<div class="pwrap"><img class="dimg" src="${d.img}" alt="" loading="lazy"><button class="p3d" data-act="fb3d" data-id="${esc(d.id)}" aria-label="Visa stafetten i 3D">▶ 3D</button></div>`:`<img class="dimg" src="${d.img}" alt="" loading="lazy">`):d.d?`<div class="dimg dwrap">${diag(d.d)}<button class="p3d" data-act="fb3d" data-id="${esc(d.id)}" aria-label="Visa övningen i 3D">▶ 3D</button></div>`:`<div class="dimg ph"><span>${esc(d.cat||'Egen')}</span></div>`;
 const dMeta=d=>d.kind==='fb'?`${d.min} min · ${esc(d.pl)} · ${esc(d.lvl)}`:(d.pl==='g'?'Stafett · Gymnastiksal':d.pl==='u'?'Stafett · Utan redskap':'Egen övning');
 let tSub='plan',tOpen=null,tCat='',tPl='f',tPick=null,tQ='',tAge='';
-const AGES=[['','Alla åldrar'],['5-8','5–8 år'],['7-10','7–10 år'],['9-12','9–12 år']];
-const ageOk=d=>{if(!tAge)return true;const m=String(d.lvl||'').match(/(\d+)\D+(\d+)/);if(!m)return true;const [a,b]=tAge.split('-').map(Number),mid=(a+b)/2;return +m[1]<=mid&&mid<=+m[2]};
+const AGES=[['','Alla åldrar'],['5-8','5–8 år'],['7-10','7–10 år'],['9-12','9–12 år'],['13-16','13–16 år'],['7-16','7–16 år']];
+/* Passar övningen åldersspannet? Spannen ska överlappa med minst två år. 13–16 får även 9–12-övningar. */
+function ageFits(lvl,age){if(!age)return true;const m=String(lvl||'').match(/(\d+)\D+(\d+)/);if(!m)return true;const [a,b]=age.split('-').map(Number),lo=+m[1],hi=+m[2];if(a>=13&&hi>=12)return true;return Math.min(b,hi)-Math.max(a,lo)>=2}
+const ageOk=d=>ageFits(d.lvl,tAge);
 const seg=()=>`<div class="seg" role="tablist">${[['plan','Planering'],['bank','Övningar'],['chatt','Chatt'],['feed','Feedback'],['poang','Poäng'],['spel','Spelare']].map(([k,l])=>`<button class="${tSub===k?'on':''}" data-act="tsub" data-v="${k}" aria-pressed="${tSub===k}">${l}${k==='chatt'&&TC.unread?` <span class="chn">${TC.unread}</span>`:''}</button>`).join('')}</div>`;
 function teamView(){
   if(!ME)return '';if(!TID||!S.team)return noTeamView();
@@ -4771,7 +4773,7 @@ const fbAll=()=>((T().fb)||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.
 function fbFocus(){const L=fbAll().slice(0,8),sc={},pos={};L.forEach((e,i)=>{const w=Math.pow(.85,i);(e.neg||[]).forEach(t=>{const k=fbAreaOf(t);sc[k]=(sc[k]||0)+w});(e.pos||[]).forEach(t=>{const k=fbAreaOf(t);pos[k]=(pos[k]||0)+w;sc[k]=(sc[k]||0)-.3*w})});
   const top=FBA.filter(a=>sc[a.k]>0).sort((a,b)=>sc[b.k]-sc[a.k]),str=FBA.filter(a=>pos[a.k]>0).sort((a,b)=>pos[b.k]-pos[a.k]);return {top,sc,str,pos,n:L.length}}
 const fbHash=x=>{let h=2166136261;for(const c of x)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
-function fbAgeOk(d){if(!fbAge)return true;const m=String(d.lvl||'').match(/(\d+)\D+(\d+)/);if(!m)return true;const [a,b]=fbAge.split('-').map(Number),mid=(a+b)/2;return +m[1]<=mid&&mid<=+m[2]}
+function fbAgeOk(d){return ageFits(d.lvl,fbAge)}
 function fbDrills(a,n,skip){const pool=FDR.concat((T().drills)||[]).filter(d=>fbAgeOk(d)&&!skip.has(d.id));
   const sc=d=>(a.c.includes(d.cat)?1:0)+(a.kw.test(norm(d.n+' '+(d.st||[]).join(' ')))?2:0)+(/\d/.test(d.lvl||'')?.5:0);
   return pool.map(d=>[sc(d),d]).filter(x=>x[0]>=1).sort((x,y)=>y[0]-x[0]||fbHash(x[1].id+fbSeed)-fbHash(y[1].id+fbSeed)).slice(0,n).map(x=>x[1])}
