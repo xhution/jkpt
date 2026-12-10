@@ -3,6 +3,10 @@
 // Behöver inga egna secrets. Nycklarna skapas automatiskt första gången.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import postgres from "npm:postgres@3.4.5";
+
+// Direkt databaskoppling (finns alltid i Supabase), så vi slipper servernycklar
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 3 });
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -44,22 +48,24 @@ Deno.serve(async (req) => {
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const anon = pick("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
-    const secret = pick("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
 
     const userDb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await userDb.auth.getUser();
     if (!u?.user) return json({ error: "Inte inloggad" }, 401);
-    const admin = createClient(url, secret, { auth: { persistSession: false } });
-
     // Hämta eller skapa nycklarna
-    let { data: keys, error: kerr } = await admin.from("push_keys").select("public_key,private_key").eq("id", 1).maybeSingle();
-    if (kerr) return json({ error: "Kör databaskod del 10 först", detail: kerr.message }, 500);
-    if (!keys) {
-      const k = webpush.generateVAPIDKeys();
-      await admin.from("push_keys").upsert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
-      ({ data: keys } = await admin.from("push_keys").select("public_key,private_key").eq("id", 1).maybeSingle());
-      if (!keys) return json({ error: "Kunde inte skapa nycklar" }, 500);
+    type Keys = { public_key: string; private_key: string };
+    let keys: Keys | undefined;
+    try {
+      [keys] = (await sql`select public_key, private_key from public.push_keys where id = 1`) as unknown as Keys[];
+      if (!keys) {
+        const k = webpush.generateVAPIDKeys();
+        await sql`insert into public.push_keys (id, public_key, private_key) values (1, ${k.publicKey}, ${k.privateKey}) on conflict (id) do nothing`;
+        [keys] = (await sql`select public_key, private_key from public.push_keys where id = 1`) as unknown as Keys[];
+      }
+    } catch (e) {
+      return json({ error: "Kör databaskod del 10 först", detail: String((e as Error).message || e).slice(0, 200) }, 500);
     }
+    if (!keys) return json({ error: "Kunde inte skapa nycklar" }, 500);
 
     const body = await req.json().catch(() => ({}));
     if (body.action === "key") return json({ key: keys.public_key });
@@ -67,7 +73,7 @@ Deno.serve(async (req) => {
     webpush.setVapidDetails("mailto:pt@joachimkantola.se", keys.public_key, keys.private_key);
     const send = async (userIds: string[], payload: Record<string, unknown>) => {
       if (!userIds.length) return { sent: 0, removed: 0 };
-      const { data: subs } = await admin.from("push_subs").select("endpoint,p256dh,auth").in("user_id", userIds);
+      const subs = await sql`select endpoint, p256dh, auth from public.push_subs where user_id = any(${userIds}::uuid[])`;
       let sent = 0, removed = 0;
       await Promise.all((subs || []).map(async (s) => {
         try {
@@ -75,7 +81,7 @@ Deno.serve(async (req) => {
           sent++;
         } catch (e) {
           const code = (e as { statusCode?: number }).statusCode;
-          if (code === 404 || code === 410) { await admin.from("push_subs").delete().eq("endpoint", s.endpoint); removed++; }
+          if (code === 404 || code === 410) { await sql`delete from public.push_subs where endpoint = ${s.endpoint}`; removed++; }
         }
       }));
       return { sent, removed };
@@ -94,11 +100,11 @@ Deno.serve(async (req) => {
         .eq("team_id", team).eq("sender", u.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (!m) return json({ error: "Inget meddelande" }, 404);
       if (Date.now() - new Date(m.created_at).getTime() > 120_000) return json({ ok: true, sent: 0, old: true });
-      const [{ data: t }, { data: mem }] = await Promise.all([
-        admin.from("teams").select("name").eq("id", team).maybeSingle(),
-        admin.from("team_members").select("user_id").eq("team_id", team),
+      const [[t], mem] = await Promise.all([
+        sql`select name from public.teams where id = ${team}`,
+        sql`select user_id from public.team_members where team_id = ${team}`,
       ]);
-      const ids = (mem || []).map((x) => x.user_id).filter((id) => id !== u.user.id);
+      const ids = mem.map((x) => String(x.user_id)).filter((id) => id !== u.user.id);
       const who = (m.sender_name || "Någon").trim();
       const r = await send(ids, {
         title: cut(`${who} · ${t?.name || "Lagchatten"}`, 60),

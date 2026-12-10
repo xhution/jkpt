@@ -4039,12 +4039,12 @@ async function pushOn(){if(!PUSH.ok){if(IOS&&!STANDALONE)return pushHelp();toast
   let perm=Notification.permission;if(perm==='default')perm=await Notification.requestPermission();
   if(perm!=='granted'){toast(IOS?'Aviseringar är nekade. Slå på dem i Inställningar → Aviseringar → JK PT.':'Aviseringar är blockerade i webbläsaren');return}
   toast('Slår på aviseringar…');
-  try{if(!PUSH.key){const r=await sb.functions.invoke('skicka-push',{body:{action:'key'}});if(r.error||!r.data||!r.data.key){let m='';try{const j=await r.error.context.json();m=j.error||''}catch(e){}toast(m||'Kunde inte slå på. Är skicka-push uppe i Supabase?');return}PUSH.key=r.data.key}
+  try{if(!PUSH.key){const r=await sb.functions.invoke('skicka-push',{body:{action:'key'}});if(r.error||!r.data||!r.data.key){let m='';try{const j=await r.error.context.json();m=(j.error||'')+(j.detail?' ('+j.detail+')':'')}catch(e){}toast(m||'Kunde inte slå på. Är skicka-push uppe i Supabase?');return}PUSH.key=r.data.key}
     const reg=SWR||await navigator.serviceWorker.ready;SWR=reg;let s=await reg.pushManager.getSubscription();
     if(s){const k=s.options&&s.options.applicationServerKey;if(k&&btoa(String.fromCharCode(...new Uint8Array(k))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')!==PUSH.key){await s.unsubscribe();s=null}}
     if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(PUSH.key)});
     const j=s.toJSON(),r2=await sb.rpc('push_save',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
-    if(r2.error){toast('Kör databaskod del 10 (10_push.sql) först');return}
+    if(r2.error){toast('Kunde inte spara: '+(r2.error.message||'')+'. Kör 10_push.sql');return}
     PUSH.on=true;closeSheet();render();toast('Aviseringar på 🔔');sb.functions.invoke('skicka-push',{body:{action:'test'}}).catch(()=>{})
   }catch(e){toast('Kunde inte slå på aviseringar: '+(e&&e.message||e))}}
 async function pushOff(){try{const reg=SWR||await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){await sb.rpc('push_remove',{p_endpoint:s.endpoint});await s.unsubscribe()}}catch(e){}PUSH.on=false;closeSheet();render();toast('Aviseringar av')}
