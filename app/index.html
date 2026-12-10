@@ -502,6 +502,7 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 .stp{display:flex;align-items:center;gap:10px;margin:22px 0 10px}.stp>span{width:32px;height:32px;border-radius:16px;background:var(--acc);color:var(--on-acc);font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}.stp h2{margin:0}.stp small{color:var(--mut);font-size:13px}
 .sub3{margin:16px 0 8px;font-size:17px}.tagc.nofb{background:var(--org);color:#0a0a0a}.tipsd{margin-top:4px;margin-bottom:10px}
 .tchelp{margin-bottom:10px;border:1px solid var(--acc)}.chh{display:flex;gap:12px;align-items:flex-start}.chh>span{font-size:22px;line-height:1.2;width:28px;text-align:center}.chh b{display:block}.chh small{color:var(--mut);font-size:14px}
+.cd b.tm{background:#fff;border-radius:2px;width:10px}.cd b.tm.mt{background:#ff5fa2}.lgtm{background:#fff!important;border-radius:2px}.lgtm.mt{background:#ff5fa2!important}.tcard.mt{border-left-color:#ff5fa2}
 </style>
 </head>
 <body>
@@ -1863,33 +1864,40 @@ function schRead(){const td=wd(new Date()),ws=weekStart(new Date()).getTime(),do
   return `<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><span class="mut">${nDone} av ${tr.length} pass klara den här veckan</span><button class="btn schsetb" data-act="schset"><span aria-hidden="true">⚙️</span> Inställningar</button></div>
   <div class="wkstrip">${strip}</div>${card}${vol}${rest?`<h2>Resten av veckan</h2>${rest}`:''}${vila.length?`<div class="vila"><span>${vila.join(', ')}</span><span>Vila</span></div>`:''}
   <div class="row" style="margin-top:14px"><button class="btn" style="flex:1" data-act="schedit">Redigera schema</button><button class="btn" style="flex:1" data-act="pdfplan">Spara som PDF</button></div>`}
+/* Kalender: lagpass från alla lag man är med i */
+const CALT={tid:'',from:'',rows:[],busy:false};
+function calTeamSess(){const nm=id=>{const x=TEAMS.find(t=>t.id===id);return x?x.name:''};const out=CALT.rows.filter(r=>r.team_id!==TID).map(r=>Object.assign({},r.data,{date:r.data.date||r.date,_tid:r.team_id,_tn:nm(r.team_id)}));if(S.team&&TID)(S.team.sessions||[]).forEach(s=>out.push(Object.assign({},s,{_tid:TID,_tn:S.team.name||nm(TID)})));return out.filter(s=>s&&s.date)}
+async function calTeamLoad(m){if(!sb||!ME||!TEAMS.length||CALT.busy)return;const ids=TEAMS.map(t=>t.id).join(','),from=isoDay(new Date(m.getFullYear(),m.getMonth()-1,1));if(CALT.tid===ids&&CALT.from<=from&&Date.now()-(CALT.at||0)<120000)return;CALT.busy=true;
+  let r;try{r=await sb.from('team_sessions').select('team_id,id,date,data').in('team_id',TEAMS.map(t=>t.id)).gte('date',from).order('date').limit(1000)}catch(e){r={error:e}}CALT.busy=false;if(r.error){CALT.at=Date.now();CALT.tid=ids;CALT.from=from;return}
+  CALT.rows=r.data||[];CALT.tid=ids;CALT.from=from;CALT.at=Date.now();if(tab==='hist')render()}
 let calM=null,calSel=null;
 const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
 function calView(){
   const now=new Date(),today=isoDay(Date.now());
   if(!calM)calM=new Date(now.getFullYear(),now.getMonth(),1);
   if(!calSel)calSel=today;
-  const m=calM,byDay={},tByDay={};H.forEach(s=>{const k=isoDay(new Date(s.date));(byDay[k]=byDay[k]||[]).push(s)});((S.team&&S.team.sessions)||[]).forEach(s=>{(tByDay[s.date]=tByDay[s.date]||[]).push(s)});
+  const m=calM,byDay={},tByDay={},TO=/^(leader|youth)$/.test((PROF&&PROF.role)||'');if(!TO)H.forEach(s=>{const k=isoDay(new Date(s.date));(byDay[k]=byDay[k]||[]).push(s)});calTeamLoad(m);calTeamSess().forEach(s=>{(tByDay[s.date]=tByDay[s.date]||[]).push(s)});
   const start=new Date(m);start.setDate(1-wd(m));
   const dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(),cells=Math.ceil((wd(m)+dim)/7)*7;
   let g=DS.map(d=>`<span class="wdh">${d}</span>`).join('');
   for(let i=0;i<cells;i++){
-    const d=new Date(start);d.setDate(start.getDate()+i);const k=isoDay(d),inM=d.getMonth()===m.getMonth(),ss=byDay[k]||[],planned=!ss.length&&k>=today&&S.plan[wd(d)].length>0;
-    g+=`<button class="cd${inM?'':' out'}${k===today?' now':''}${k===calSel?' sel':''}" data-act="calday" data-k="${k}" aria-pressed="${k===calSel}" aria-label="${d.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'})}${ss.length?`, ${ss.length} pass`:''}${planned?', planerat pass':''}"><span>${d.getDate()}</span><i>${ss.slice(0,3).map(s=>`<b style="background:${KIND[kind(s)]}"></b>`).join('')}${planned?'<b class="pl"></b>':''}${tByDay[k]?'<b class="tm"></b>':''}</i></button>`;
+    const d=new Date(start);d.setDate(start.getDate()+i);const k=isoDay(d),inM=d.getMonth()===m.getMonth(),ss=byDay[k]||[],planned=!TO&&!ss.length&&k>=today&&S.plan[wd(d)].length>0;
+    g+=`<button class="cd${inM?'':' out'}${k===today?' now':''}${k===calSel?' sel':''}" data-act="calday" data-k="${k}" aria-pressed="${k===calSel}" aria-label="${d.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'})}${ss.length?`, ${ss.length} pass`:''}${tByDay[k]?`, ${tByDay[k].length} lagpass`:''}${planned?', planerat pass':''}"><span>${d.getDate()}</span><i>${ss.slice(0,3).map(s=>`<b style="background:${KIND[kind(s)]}"></b>`).join('')}${planned?'<b class="pl"></b>':''}${(tByDay[k]||[]).slice(0,2).map(s=>`<b class="tm${s.type==='match'?' mt':''}"></b>`).join('')}</i></button>`;
   }
-  const inMonth=H.filter(s=>{const d=new Date(s.date);return d.getFullYear()===m.getFullYear()&&d.getMonth()===m.getMonth()});
+  const inMonth=TO?[]:H.filter(s=>{const d=new Date(s.date);return d.getFullYear()===m.getFullYear()&&d.getMonth()===m.getMonth()});
+  const mk=isoDay(m).slice(0,7),tMonth=calTeamSess().filter(s=>s.date.slice(0,7)===mk),tUp=calTeamSess().filter(s=>s.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
   const mins=inMonth.reduce((a,s)=>a+(num(s.dur)||0),0),days=new Set(inMonth.map(s=>isoDay(new Date(s.date)))).size,nPR=inMonth.reduce((a,s)=>a+s.items.reduce((b,it)=>b+it.sets.filter(x=>x.pr).length,0),0),tim=!mins?'':mins>=60?`${Math.floor(mins/60)} h ${mins%60} min`:`${mins} min`;
   /* selected day */
-  const sd=dday(calSel),ss=(byDay[calSel]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)),pd=S.plan[wd(sd)],isToday=calSel===today,fut=calSel>today;
-  let det=(tByDay[calSel]||[]).sort((a,b)=>a.time.localeCompare(b.time)).map(s=>`<button class="card tcard" data-act="topen2" data-id="${esc(s.id)}"><span class="lbl">${esc(T().name)} · ${esc(s.time)}${s.place?' · '+esc(s.place):''}</span><strong>${esc(s.title)}</strong><span class="mut sm">${s.type==='match'?'Match':'Träning'} · ${sTot(s)} min · tryck för att öppna</span></button>`).join('')+ss.map(sessCard).join('');
+  const sd=dday(calSel),ss=(byDay[calSel]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)),pd=TO?[]:S.plan[wd(sd)],isToday=calSel===today,fut=calSel>today;
+  let det=(tByDay[calSel]||[]).sort((a,b)=>a.time.localeCompare(b.time)).map(s=>`<button class="card tcard${s.type==='match'?' mt':''}" data-act="tcalopen" data-id="${esc(s.id)}" data-t="${esc(s._tid)}"><span class="lbl">${esc(s._tn)} · ${esc(s.time)}${s.place?' · '+esc(s.place):''}</span><strong>${esc(s.title)}</strong><span class="mut sm">${s.type==='match'?'Match':'Träning'} · ${sTot(s)} min · tryck för att öppna</span></button>`).join('')+ss.map(sessCard).join('');
   if(pd.length&&!ss.length&&!fut&&!isToday)det+=`<p class="mut" style="margin:6px 0 0">Planerat var ${esc(S.names[wd(sd)]||'pass')}, inget loggat.</p>`;
   if(pd.length&&(fut||isToday)&&!ss.length)det+=`<div class="card" style="margin-top:10px;border-left:6px solid var(--acc)"><div class="lbl">Planerat</div><h3 style="margin:2px 0 6px">${esc(S.names[wd(sd)]||'Pass')}</h3><div class="mut sm">${pd.map(id=>esc(EX(id).n)).join(' · ')}</div>${isToday&&!S.active?`<button class="btn pri" style="margin-top:12px" data-act="start" data-d="${wd(sd)}">Starta pass</button>`:''}</div>`;
-  if(!pd.length&&!ss.length)det+=`<p class="mut" style="margin:6px 0 0">${fut?'Vilodag enligt schemat.':'Ingen träning loggad.'}</p>`;
-  if(!fut)det+=`<button class="btn" style="margin-top:10px" data-act="logon" data-k="${calSel}">+ Logga aktivitet ${isToday?'idag':'den här dagen'}</button>`;
-  return `<div class="calh"><button class="btn" data-act="calnav" data-v="-1" aria-label="Föregående månad">‹</button><div style="text-align:center"><h2 style="margin:0">${cap(m.toLocaleDateString('sv-SE',{month:'long',year:'numeric'}))}</h2><div class="mut sm">${inMonth.length} pass${tim?' · '+tim:''}${nPR?` · ${nPR} rekord`:''}</div></div><button class="btn" data-act="calnav" data-v="1" aria-label="Nästa månad">›</button></div>
+  if(!pd.length&&!ss.length&&!(tByDay[calSel]||[]).length)det+=`<p class="mut" style="margin:6px 0 0">${TO?'Inga lagpass den här dagen.':fut?'Vilodag enligt schemat.':'Ingen träning loggad.'}</p>`;
+  if(!fut&&!TO)det+=`<button class="btn" style="margin-top:10px" data-act="logon" data-k="${calSel}">+ Logga aktivitet ${isToday?'idag':'den här dagen'}</button>`;
+  return `<div class="calh"><button class="btn" data-act="calnav" data-v="-1" aria-label="Föregående månad">‹</button><div style="text-align:center"><h2 style="margin:0">${cap(m.toLocaleDateString('sv-SE',{month:'long',year:'numeric'}))}</h2><div class="mut sm">${TO?`${tMonth.length} lagpass`:`${inMonth.length} pass${tim?' · '+tim:''}${nPR?` · ${nPR} rekord`:''}${tMonth.length?` · ${tMonth.length} lagpass`:''}`}</div></div><button class="btn" data-act="calnav" data-v="1" aria-label="Nästa månad">›</button></div>
 <div class="cal">${g}</div>
-<div class="legend" style="margin-top:10px"><span><b style="background:var(--acc)"></b>Styrka</span><span><b style="background:var(--teal)"></b>Kroppsvikt</span><span><b style="background:var(--vio)"></b>Tid</span><span><b style="background:var(--blue)"></b>Kondition</span><span><b style="background:var(--org)"></b>Aktivitet</span><span><b style="background:none;box-shadow:inset 0 0 0 1.5px var(--mut)"></b>Planerat</span><span><b style="background:#fff;border-radius:2px"></b>Lag</span></div>
-<h2>${cap(sd.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}))}</h2>${det}`;
+<div class="legend" style="margin-top:10px">${TO?'':`<span><b style="background:var(--acc)"></b>Styrka</span><span><b style="background:var(--teal)"></b>Kroppsvikt</span><span><b style="background:var(--vio)"></b>Tid</span><span><b style="background:var(--blue)"></b>Kondition</span><span><b style="background:var(--org)"></b>Aktivitet</span><span><b style="background:none;box-shadow:inset 0 0 0 1.5px var(--mut)"></b>Planerat</span>`}<span><b class="lgtm"></b>Lagträning</span><span><b class="lgtm mt"></b>Match</span></div>
+<h2>${cap(sd.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}))}</h2>${det}${tUp.length?`<h2>Kommande lagpass</h2><div class="card" style="padding:2px 14px">${tUp.map(s=>`<button class="arow" data-act="tcalopen" data-id="${esc(s.id)}" data-t="${esc(s._tid)}"><span><strong>${cap(dday(s.date).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'short'}))} ${esc(s.time)} · ${esc(s.title)}</strong><small>${esc(s._tn)}${s.place?' · '+esc(s.place):''}${s.type==='match'?' · Match':''}</small></span><span class="chev">›</span></button>`).join('')}</div>`:''}`;
 }
 const sessCard=(s,o)=>{o=o&&typeof o==='object'?o:null;const sets=s.items.reduce((a,it)=>a+it.sets.length,0),v=Math.round(vol(s)),prs=s.items.reduce((a,it)=>a+it.sets.filter(x=>x.pr).length,0),dur=num(s.dur),nm=!s.name||/^pass$/i.test(s.name)?(dayKind(s.items.map(it=>it.ex)).l||'Pass'):s.name,exl=s.items.slice(0,3).map(it=>EX(it.ex).n).join(' · ')+(s.items.length>3?` +${s.items.length-3}`:'');
     return `<details class="card sess" data-w="${esc(s.id)}"><summary><i class="bar" style="background:${KIND[kind(s)]}"></i><span class="ddt"><strong>${esc(nm)}${(o?o.cm:PT.cmts||[]).some(c=>c.workout_id===s.id)?' <span class="pr cm">💬</span>':''}${prs?' <span class="prchip">REKORD</span>':''}</strong><small>${cap(fdate(s.date))}${dur?` · ${dur} min`:''}${s.items.every(it=>EX(it.ex).t==="sp")?"":` · ${sets} set`}${v?` · ${v.toLocaleString('sv-SE')} kg`:''}</small><small>${esc(exl)}</small></span><span class="chev">›</span></summary>${s.items.map(it=>{const e=EX(it.ex);return `<div class="hitem"><strong>${esc(e.n)}</strong><div class="mut">${it.sets.map(x=>esc(fmt(e.t,x)+effLbl(x.r))+(x.pr?'<span class="pr">PR</span>':'')).join(', ')}</div></div>`}).join('')}${cmtHtml(s,o)}${o&&o.ro?'':`<div class="row" style="margin-top:8px"><button class="btn" data-act="again" data-id="${esc(s.id)}">Kör passet igen</button><button class="btn txt" data-act="delsess" data-id="${esc(s.id)}">Radera pass</button></div>`}</details>`};
@@ -3417,7 +3425,7 @@ const AIACT={aiopen:()=>{tab='ai';render();$('#scroll').scrollTop=0;aiAfter()},a
 const TITLES={ai:'PT-assistent',chat:'Chatt',kost:'Kost',pt:'Klienter',idag:'Idag',schema:'Schema',stat:'Statistik',hist:'Kalender',ovn:'Övningar',lag:'Lag'};
 const VIEWS={ai:aiView,chat:chatView,kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
 const ALLTABS=['idag','schema','kost','stat','hist','ovn','lag'];
-function tabsFor(){const r=(PROF&&PROF.role)||'client';if(r==='admin')return ALLTABS;if(r==='leader'||r==='youth')return ['lag'];
+function tabsFor(){const r=(PROF&&PROF.role)||'client';if(r==='admin')return ALLTABS;if(r==='leader'||r==='youth')return ['lag','hist'];
   return ['idag','schema','kost','stat','hist','ovn']}
 function applyTabs(){const al=tabsFor(),nav=document.querySelector('.tabs');if(!nav)return;let n=0;
   nav.querySelectorAll('[data-t]').forEach(b=>{const on=al.includes(b.dataset.t);b.hidden=!on;if(on)n++});
@@ -5140,6 +5148,7 @@ Object.assign(PACT,{
   tchelpx:()=>{lsSet('jk.tchelp',1);const c=document.querySelector('.tchelp');if(c)c.remove()}
 });
 
+Object.assign(PACT,{tcalopen:async b=>{const t=b.dataset.t,id=b.dataset.id;if(t&&TID!==t&&TEAMS.some(x=>x.id===t)){await flush();TID=t;S.teamId=t;S.team=null;lastTS={};lastTeam='';tOpen=null;await teamPull(true);save()}tOpen=id;tSub='plan';tab='lag';render();$('#scroll').scrollTop=0}});
 /* Pushaviseringar */
 let CHATLINK=null,GOLINK=null;try{const q=new URLSearchParams(location.search);CHATLINK=q.get('chat');GOLINK=q.get('go')}catch(e){}
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
