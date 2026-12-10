@@ -1170,11 +1170,15 @@ Object.assign(HOLO,SP);
 const XV=(b,o)=>Object.assign({},HOLO[b],o);
 /* Anpassa utrustningen i 3D efter övningens namn (hantlar, skivstång, kroppsvikt) */
 function eqFix(h,n,t){if(!h||typeof h.eq!=='function')return h;const k=String(n).toLowerCase(),base=h.eq;
-  const wantDb=/hantel|hantlar|kettlebell/.test(k),wantBar=/skivstång|ez-stång|stång\b|trap bar|smithmaskin/.test(k)&&!wantDb,
+  const wantKb=/kettlebell/.test(k),wantDb=/hantel|hantlar/.test(k)&&!wantKb,wantBar=/skivstång|ez-stång|stång\b|trap bar|smithmaskin/.test(k)&&!wantDb&&!wantKb,
     noW=(t==='bw'||t==='t'||/kroppsvikt/.test(k))&&!/hantel|hantlar|kettlebell|skivstång|stång|vikt|medicinboll|viktskiva|sandsäck/.test(k);
-  if(!wantDb&&!wantBar&&!noW)return h;
+  if(!wantDb&&!wantBar&&!noW&&!wantKb)return h;
   return Object.assign({},h,{eq:(K,J)=>{let L;try{L=base(K,J)}catch(e){return []}L=Array.isArray(L)?L.flat():[L];
     if(noW)return L.filter(x=>x&&x.k!=='bar'&&x.k!=='db');
+    if(wantKb){if(L.some(x=>x&&x.k==='bar')){try{L=L.filter(x=>x.k!=='bar').concat(E.db(J))}catch(e){}}const D=L.filter(x=>x&&x.k==='db'),R=L.filter(x=>x&&x.k!=='db');if(!D.length)return L;
+      if(/kettlebells/.test(k)||D.length<2)return R.concat(D.map(x=>({k:'kb',c:x.c})));
+      if(/enarms|en arm|växla|alternerande|see-saw|snatch|clean|jerk|press|rodd|högdrag|rackbärning|resväsk|bottoms-up|windmill|curl|sidolyft|utfall|step-up|bulgarian|split|pistol|kosack|sidoutfall|curtsy/.test(k)&&!/goblet|golvpress$|skull|pullover|thruster|squat och press|front squat/.test(k))return R.concat([{k:'kb',c:D[0].c}]);
+      return R.concat([{k:'kb',c:[(D[0].c[0]+D[1].c[0])/2,(D[0].c[1]+D[1].c[1])/2,(D[0].c[2]+D[1].c[2])/2]}])}
     if(wantDb&&L.some(x=>x&&x.k==='bar')){try{return L.filter(x=>x.k!=='bar').concat(E.db(J))}catch(e){return L}}
     if(wantBar&&L.filter(x=>x&&x.k==='db').length>=2){const d=L.filter(x=>x.k==='db');const c=[(d[0].c[0]+d[1].c[0])/2,(d[0].c[1]+d[1].c[1])/2,0];if(J.Sc&&c[1]<J.Sc[1]-0.2)return L;return L.filter(x=>x.k!=='db').concat([E.bar(c,1,0.2)])}
     return L}})}
