@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bli klient · JoachimKantola PT</title>
+<meta name="description" content="Anmäl dig till personlig träning och kostrådgivning med Joachim Kantola. Fem korta steg, två minuter.">
+<link rel="icon" href="/favicon-v2.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon-v3.png">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0a;--card:#161718;--line:#2b2d30;--ink:#f4f5f0;--mut:#a3a69c;--acc:#b6f700;--on:#0a0a0a;--warn:#ff9a3d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif}
+.wrap{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 18px) max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(18px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.top img{width:52px;height:52px}
+.top b{font:800 15px "Barlow Condensed",sans-serif;letter-spacing:.08em;color:var(--acc);display:block}
+.top span{font-size:14px;color:var(--mut)}
+h1,h2{font-family:"Barlow Condensed",sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,10vw,56px);text-transform:uppercase}
+h2{font-size:30px;text-transform:uppercase;margin-bottom:4px}
+.lead{color:var(--mut);margin:8px 0 18px}
+.prog{display:flex;gap:6px;margin:18px 0 6px}
+.prog i{flex:1;height:6px;border-radius:4px;background:var(--line)}
+.prog i.on{background:var(--acc)}
+.stepn{font-size:13px;color:var(--mut);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:12px}
+label.f{display:flex;flex-direction:column;gap:6px;margin-top:14px;font-weight:600;font-size:15px}
+label.f small{font-weight:400;color:var(--mut)}
+input[type=text],input[type=email],input[type=tel],input[type=number],textarea,select{width:100%;background:#0f1011;color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;font:inherit;font-size:17px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--acc)}
+textarea{min-height:84px;resize:vertical}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{border:1.5px solid var(--line);background:#0f1011;color:var(--ink);border-radius:999px;padding:10px 14px;font:600 15px Barlow,sans-serif;cursor:pointer}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.big{display:grid;gap:8px;margin-top:8px}
+.big .chip{border-radius:14px;text-align:left;padding:14px 16px;font-size:16px}
+.big .chip small{display:block;font-weight:500;opacity:.75;font-size:13.5px}
+.yn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.yn:first-child{border-top:0}
+.yn div{display:flex;gap:6px}
+.yn .chip{padding:8px 14px}
+.yn .chip.on.ja{background:var(--warn);border-color:var(--warn)}
+.nav{display:flex;gap:10px;margin-top:20px}
+.btn{flex:1;border:0;border-radius:14px;padding:16px;font:800 18px Barlow,sans-serif;cursor:pointer;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.btn.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.btn:disabled{opacity:.6}
+.err{color:#ff7a6b;font-weight:600;margin:10px 0 0;min-height:1em}
+.consent{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:14.5px;color:var(--mut)}
+.consent input{width:22px;height:22px;accent-color:var(--acc);flex:none;margin-top:2px}
+.done{text-align:center;padding:40px 10px}
+.done .ic{font-size:64px}
+.why{display:grid;gap:8px;margin:16px 0 4px}
+.why div{display:flex;gap:10px;align-items:center;font-weight:600}
+.why span{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(182,247,0,.14);flex:none}
+.foot{text-align:center;color:var(--mut);font-size:13px;margin-top:26px}
+.foot a{color:var(--mut)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="/logo.webp" alt="JoachimKantola PT"><div><b>JOACHIM KANTOLA PT</b><span>Personlig tränare och kostrådgivare</span></div></div>
+
+  <section id="intro">
+    <h1>Bli klient</h1>
+    <p class="lead">Fem korta steg, ungefär två minuter. Sedan går jag igenom dina svar och hör av mig.</p>
+    <div class="why">
+      <div><span>🎯</span>Ett upplägg byggt på dina mål</div>
+      <div><span>🏋️</span>Träning och kost i en app</div>
+      <div><span>💬</span>Direktkontakt med mig hela vägen</div>
+    </div>
+    <div class="nav"><button class="btn pri" id="go">Starta</button></div>
+  </section>
+
+  <form id="f" hidden novalidate>
+    <div class="prog" id="prog"></div>
+    <div class="stepn" id="stepn"></div>
+
+    <section data-step="1">
+      <h2>Om dig</h2>
+      <div class="card">
+        <label class="f">Namn<input type="text" id="name" autocomplete="name" required></label>
+        <label class="f">E-post<input type="email" id="email" autocomplete="email" inputmode="email" required></label>
+        <label class="f">Telefon <small>valfritt</small><input type="tel" id="phone" autocomplete="tel" inputmode="tel"></label>
+        <div class="row3">
+          <label class="f">Ålder<input type="number" id="age" inputmode="numeric" min="13" max="99"></label>
+          <label class="f">Längd cm<input type="number" id="h" inputmode="numeric" min="120" max="230"></label>
+          <label class="f">Vikt kg<input type="number" id="w" inputmode="decimal" min="30" max="300" step="0.1"></label>
+        </div>
+        <label class="f">Kön<div class="chips" data-one="sex"><button type="button" class="chip" data-v="m">Man</button><button type="button" class="chip" data-v="k">Kvinna</button><button type="button" class="chip" data-v="">Vill inte ange</button></div></label>
+      </div>
+    </section>
+
+    <section data-step="2" hidden>
+      <h2>Ditt mål</h2>
+      <div class="card">
+        <div class="big" data-one="goal">
+          <button type="button" class="chip" data-v="ner">Gå ner i vikt<small>Minska fett och må bättre i kroppen</small></button>
+          <button type="button" class="chip" data-v="muskler">Bygga muskler<small>Mer muskler och en starkare kropp</small></button>
+          <button type="button" class="chip" data-v="styrka">Bli starkare<small>Lyfta tyngre i basövningarna</small></button>
+          <button type="button" class="chip" data-v="kondition">Bättre kondition<small>Orka mer, i vardagen eller i din idrott</small></button>
+          <button type="button" class="chip" data-v="halsa">Må bättre<small>Hälsa, energi och rörlighet</small></button>
+        </div>
+        <label class="f">Målvikt kg <small>valfritt</small><input type="number" id="gw" inputmode="decimal" step="0.1"></label>
+        <label class="f">Varför är det viktigt för dig just nu?<textarea id="why" placeholder="T.ex. Jag vill orka leka med barnen och känna mig stark igen"></textarea></label>
+      </div>
+    </section>
+
+    <section data-step="3" hidden>
+      <h2>Träning</h2>
+      <div class="card">
+        <label class="f">Hur van är du?<div class="chips" data-one="lvl"><button type="button" class="chip" data-v="nyb">Nybörjare</button><button type="button" class="chip" data-v="van">Tränat ett tag</button><button type="button" class="chip" data-v="avanc">Mycket van</button></div></label>
+        <label class="f">Pass per vecka<div class="chips" data-one="days"><button type="button" class="chip" data-v="2">2</button><button type="button" class="chip" data-v="3">3</button><button type="button" class="chip" data-v="4">4</button><button type="button" class="chip" data-v="5">5</button><button type="button" class="chip" data-v="6">6</button></div></label>
+        <label class="f">Minuter per pass<div class="chips" data-one="min"><button type="button" class="chip" data-v="30">30</button><button type="button" class="chip" data-v="45">45</button><button type="button" class="chip" data-v="60">60</button><button type="button" class="chip" data-v="75">75+</button></div></label>
+        <label class="f">Var tränar du?<div class="chips" data-one="eq"><button type="button" class="chip" data-v="gym">Gym</button><button type="button" class="chip" data-v="hemma">Hemma med vikter</button><button type="button" class="chip" data-v="kropp">Bara kroppsvikt</button></div></label>
+        <label class="f">Vilket gym? <small>valfritt</small><input type="text" id="gym" placeholder="T.ex. Nordic Wellness Upplands Väsby"></label>
+        <label class="f">Tider som passar dig<div class="chips" data-many="times"><button type="button" class="chip" data-v="morgon">Morgon</button><button type="button" class="chip" data-v="lunch">Lunch</button><button type="button" class="chip" data-v="eftermiddag">Eftermiddag</button><button type="button" class="chip" data-v="kvall">Kväll</button><button type="button" class="chip" data-v="helg">Helg</button></div></label>
+        <label class="f">Hur vill du träna med mig?<div class="chips" data-many="form"><button type="button" class="chip" data-v="pt">PT-pass på gymmet</button><button type="button" class="chip" data-v="online">Onlinecoachning i appen</button><button type="button" class="chip" data-v="kost">Kostrådgivning</button></div></label>
+      </div>
+    </section>
+
+    <section data-step="4" hidden>
+      <h2>Kost</h2>
+      <div class="card">
+        <label class="f">Hur äter du?<div class="chips" data-one="veg"><button type="button" class="chip" data-v="">Allätare</button><button type="button" class="chip" data-v="1">Vegetarian</button><button type="button" class="chip" data-v="vegan">Vegan</button></div></label>
+        <label class="f">Äter inte, eller tål inte<div class="chips" data-many="no"><button type="button" class="chip" data-v="laktos">Laktos</button><button type="button" class="chip" data-v="gluten">Gluten</button><button type="button" class="chip" data-v="notter">Nötter</button><button type="button" class="chip" data-v="agg">Ägg</button><button type="button" class="chip" data-v="fisk">Fisk och skaldjur</button><button type="button" class="chip" data-v="flask">Fläsk</button></div></label>
+        <label class="f">Något annat du inte äter? <small>valfritt</small><input type="text" id="dis" placeholder="T.ex. svamp, oliver"></label>
+        <label class="f">Måltider per dag<div class="chips" data-one="meals"><button type="button" class="chip" data-v="2">2</button><button type="button" class="chip" data-v="3">3</button><button type="button" class="chip" data-v="4">4</button><button type="button" class="chip" data-v="5">5+</button></div></label>
+        <label class="f">Det svåraste med maten för dig<textarea id="hard" placeholder="T.ex. Småäter på kvällarna, hoppar över frukost"></textarea></label>
+      </div>
+    </section>
+
+    <section data-step="5" hidden>
+      <h2>Hälsa</h2>
+      <p class="lead" style="margin:4px 0 0">Ärliga svar gör att jag kan anpassa träningen säkert. Svarar du ja på någon fråga rekommenderar jag att du pratar med en läkare innan vi börjar.</p>
+      <div class="card" id="parq"></div>
+      <div class="card">
+        <label class="f">Skador eller besvär jag bör känna till <small>valfritt</small><textarea id="inj" placeholder="T.ex. ont i vänster knä vid djupa böj"></textarea></label>
+        <label class="f">Något mer jag bör veta? <small>valfritt</small><textarea id="more"></textarea></label>
+        <label class="consent"><input type="checkbox" id="ok"><span>Jag godkänner att Joachim Kantola sparar mina svar för att ta fram mitt upplägg. Uppgifterna delas inte med någon annan och raderas om jag ber om det.</span></label>
+      </div>
+    </section>
+
+    <p class="err" id="err"></p>
+    <div class="nav"><button type="button" class="btn" id="back">Tillbaka</button><button type="submit" class="btn pri" id="next">Nästa</button></div>
+  </form>
+
+  <section id="done" class="done" hidden>
+    <div class="ic">🎉</div>
+    <h2>Tack!</h2>
+    <p class="lead">Din anmälan är skickad. Jag går igenom dina svar och hör av mig så snart jag kan, oftast inom ett dygn. Håll utkik i din mail.</p>
+    <a class="btn pri" style="display:inline-block;text-decoration:none;max-width:320px" href="https://www.instagram.com/fitnessjoachim/">Följ mig på Instagram</a>
+  </section>
+
+  <p class="foot"><a href="/">joachimkantola.se</a> · <a href="/app/">Har du redan konto? Logga in</a></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL='https://vvcvwedwuusgqgyvcdfe.supabase.co',SB_KEY='sb_publishable_vbcJCkeJmTe5yrQSy6BHrw_wpaKGSNK';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const PARQ=['Har en läkare sagt att du har hjärtproblem eller högt blodtryck?','Får du ont i bröstet i vila, i vardagen eller när du tränar?','Har du tappat balansen på grund av yrsel eller svimmat det senaste året?','Har du någon annan kronisk sjukdom än hjärtproblem eller högt blodtryck?','Tar du läkemedel mot en kronisk sjukdom?','Har du en skada eller ett besvär i leder, muskler eller skelett som kan förvärras av träning?','Har en läkare sagt att du bara ska träna under medicinsk övervakning?'];
+$('#parq').innerHTML=PARQ.map((q,i)=>`<div class="yn"><span>${q}</span><div data-one="q${i}"><button type="button" class="chip ja" data-v="ja">Ja</button><button type="button" class="chip" data-v="nej">Nej</button></div></div>`).join('');
+const V={sex:null,goal:null,lvl:null,days:null,min:null,eq:null,veg:null,meals:null,times:[],form:[],no:[]};
+document.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const one=c.parentElement.closest('[data-one]'),many=c.parentElement.closest('[data-many]');
+  if(one){const k=one.dataset.one;one.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));V[k]=c.dataset.v}
+  else if(many){const k=many.dataset.many,v=c.dataset.v,L=V[k],i=L.indexOf(v);if(i>=0)L.splice(i,1);else L.push(v);c.classList.toggle('on',i<0)}
+  $('#err').textContent=''});
+let step=1;const N=5;
+function show(){$$('[data-step]').forEach(s=>s.hidden=+s.dataset.step!==step);$('#prog').innerHTML=Array.from({length:N},(_,i)=>`<i class="${i<step?'on':''}"></i>`).join('');$('#stepn').textContent=`Steg ${step} av ${N}`;$('#back').style.visibility=step>1?'visible':'hidden';$('#next').textContent=step<N?'Nästa':'Skicka anmälan';scrollTo({top:0,behavior:'smooth'})}
+$('#go').onclick=()=>{$('#intro').hidden=true;$('#f').hidden=false;show();setTimeout(()=>$('#name').focus(),200)};
+$('#back').onclick=()=>{if(step>1){step--;show()}};
+const val=id=>($('#'+id).value||'').trim();
+function check(){const E=m=>{$('#err').textContent=m;return false};
+  if(step===1){if(!val('name'))return E('Skriv ditt namn.');if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val('email')))return E('Skriv en giltig e-postadress.');const a=+val('age');if(val('age')&&(a<13||a>99))return E('Kontrollera åldern.')}
+  if(step===2&&!V.goal)return E('Välj ett mål.');
+  if(step===3&&(!V.lvl||!V.days))return E('Välj hur van du är och hur många pass du vill köra.');
+  if(step===5){if(PARQ.some((_,i)=>!V['q'+i]))return E('Svara ja eller nej på alla hälsofrågor.');if(!$('#ok').checked)return E('Kryssa i att du godkänner att jag sparar dina svar.')}
+  return true}
+$('#f').addEventListener('submit',async e=>{e.preventDefault();if(!check())return;if(step<N){step++;show();return}
+  const b=$('#next');b.disabled=true;b.textContent='Skickar…';
+  const id=crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)});
+  const parq=Object.fromEntries(PARQ.map((q,i)=>[q,V['q'+i]]));
+  const prof={sex:V.sex||'',age:val('age'),h:val('h'),w:val('w'),goal:V.goal,lvl:V.lvl,eq:V.eq||'gym',days:+V.days||3,min:+V.min||60,veg:V.veg==='1'||V.veg==='vegan',no:V.no.slice(),inj:val('inj'),dis:val('dis')};
+  const data={prof,extra:{gw:val('gw'),why:val('why'),gym:val('gym'),times:V.times,form:V.form,vegan:V.veg==='vegan',meals:V.meals,hard:val('hard'),more:val('more'),parq,parqJa:Object.values(parq).filter(x=>x==='ja').length},src:'hemsida'};
+  try{const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});
+    const r=await sb.from('leads').insert({id,name:val('name').slice(0,80),email:val('email').toLowerCase().slice(0,200),phone:val('phone').slice(0,40)||null,data,status:'ny'});
+    if(r.error)throw r.error;
+    fetch(SB_URL+'/functions/v1/skicka-push',{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'x-lead':id},body:'{}'}).catch(()=>{});
+    $('#f').hidden=true;$('#done').hidden=false;scrollTo({top:0})}
+  catch(err){console.warn(err);b.disabled=false;b.textContent='Skicka anmälan';$('#err').textContent=/många/.test(err&&err.message||'')?'Du har redan skickat in flera anmälningar idag. Jag hör av mig!':'Något gick fel. Försök igen om en stund, eller skicka ett DM på Instagram @fitnessjoachim.'}});
+}
+</script>
+</body>
+</html>

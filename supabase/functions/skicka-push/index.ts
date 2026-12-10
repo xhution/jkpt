@@ -10,7 +10,7 @@ const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 3 
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-lead",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, status = 200) =>
@@ -48,6 +48,26 @@ Deno.serve(async (req) => {
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const anon = pick("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+
+    // Ny intresseanmälan från hemsidan (ingen inloggning). Skickas bara en gång per anmälan.
+    if (req.headers.get("x-lead")) {
+      const lid = String(req.headers.get("x-lead"));
+      if (!/^[0-9a-f-]{36}$/i.test(lid)) return json({ error: "Fel id" }, 400);
+      const [ld] = await sql`update public.leads set notified = true where id = ${lid} and notified = false and created_at > now() - interval '10 minutes' returning name, data`.catch(() => [] as { name: string; data: Record<string, unknown> }[]);
+      if (!ld) return json({ ok: true, sent: 0 });
+      const [k1] = await sql`select public_key, private_key from public.push_keys where id = 1`;
+      if (!k1) return json({ ok: true, sent: 0 });
+      webpush.setVapidDetails("mailto:pt@joachimkantola.se", k1.public_key, k1.private_key);
+      const P = ((ld.data || {}) as { prof?: Record<string, string> }).prof || {};
+      const goals: Record<string, string> = { ner: "gå ner i vikt", muskler: "bygga muskler", styrka: "bli starkare", kondition: "bättre kondition", halsa: "må bättre" };
+      const sumTxt = [P.age ? P.age + " år" : "", goals[P.goal] || "", P.days ? P.days + " pass/vecka" : ""].filter(Boolean).join(", ");
+      const subs = await sql`select s.endpoint, s.p256dh, s.auth from public.push_subs s join public.profiles p on p.id = s.user_id where p.role in ('admin','coach')`;
+      let sent = 0;
+      for (const r of subs) {
+        try { await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, JSON.stringify({ title: `📥 Ny intresseanmälan: ${ld.name}`, body: sumTxt || "Tryck för att läsa", url: "/app/?go=leads", go: "leads", tag: "lead-" + lid }), { TTL: 86400, urgency: "high" }); sent++; } catch (_) { /* */ }
+      }
+      return json({ ok: true, sent });
+    }
 
     // Schemalagd påminnelse (körs av databasen varje söndag, se 11_paminnelser.sql)
     const cronTok = req.headers.get("x-cron");

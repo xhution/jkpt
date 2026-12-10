@@ -31,6 +31,35 @@ Deno.serve(async (req) => {
     if (!coach) return json({ error: "Bara tränare kan maila program" }, 403);
 
     const body = await req.json().catch(() => ({}));
+
+    // Inbjudan till ny klient från en intresseanmälan
+    if (body.invite_lead) {
+      const { data: ld } = await userDb.from("leads").select("id,name,email,invite_code").eq("id", String(body.invite_lead)).maybeSingle();
+      if (!ld) return json({ error: "Hittar inte anmälan" }, 404);
+      if (!ld.invite_code) return json({ error: "Skapa inbjudan först" }, 400);
+      const first = String(ld.name || "").split(/[ ._-]/)[0] || "där";
+      const link = `https://joachimkantola.se/app/#kod-${ld.invite_code}`;
+      const coachName = String(body.coach_name || "Joachim");
+      const html = `<!doctype html><html lang="sv"><body style="margin:0;background:#f3f5ef;font-family:Helvetica,Arial,sans-serif;color:#141414">
+<div style="max-width:560px;margin:0 auto;padding:24px 16px">
+<div style="background:#0a0a0a;border-radius:16px 16px 0 0;padding:22px 24px;border-bottom:4px solid #b6f700">
+<div style="color:#b6f700;font-size:11px;font-weight:700;letter-spacing:1.5px">JOACHIM KANTOLA PT</div>
+<div style="color:#fff;font-size:24px;font-weight:800;margin-top:6px">Välkommen, ${esc(first)}!</div></div>
+<div style="background:#fff;border-radius:0 0 16px 16px;padding:24px">
+<p style="font-size:15px;line-height:1.5;margin:0 0 12px">Tack för din anmälan! Jag har gått igenom dina svar och ser fram emot att börja jobba med dig.</p>
+<p style="font-size:15px;line-height:1.5;margin:0 0 20px">Skapa ditt konto i appen med knappen nedan. Dina svar finns redan inlagda, och snart får du ditt första upplägg.</p>
+<a href="${link}" style="display:inline-block;background:#b6f700;color:#0a0a0a;font-weight:800;text-decoration:none;padding:14px 22px;border-radius:12px">Skapa mitt konto</a>
+<p style="font-size:13px;color:#6e746a;margin:16px 0 0">Din inbjudningskod: <b style="color:#141414;letter-spacing:1px">${esc(ld.invite_code)}</b></p>
+<p style="font-size:15px;margin:24px 0 0">Vi hörs!<br>${esc(coachName)}</p></div>
+<p style="font-size:12px;color:#6e746a;text-align:center;margin:14px 0 0">Joachim Kantola · Personlig tränare och kostrådgivare · joachimkantola.se</p></div></body></html>`;
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST", headers: { Authorization: `Bearer ${resend}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [ld.email], reply_to: u.user.email ? [u.user.email] : undefined, subject: "Välkommen till JoachimKantola PT – skapa ditt konto", html }),
+      });
+      if (!r.ok) return json({ error: "Mailet kunde inte skickas", detail: (await r.text()).slice(0, 300) }, 502);
+      return json({ ok: true, to: ld.email });
+    }
+
     const { program_id, pdf, filename, report, client_id, title: rTitle } = body as { program_id?: string; pdf?: string; filename?: string; report?: boolean; client_id?: string; title?: string };
     if ((!program_id && !report) || typeof pdf !== "string" || pdf.length < 100 || pdf.length > 7_000_000) return json({ error: "Fel data" }, 400);
 
