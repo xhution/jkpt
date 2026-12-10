@@ -14,7 +14,7 @@ self.addEventListener('push', (e) => {
       renotify: !!d.tag,
       requireInteraction: true,
       vibrate: [200, 100, 200],
-      data: { url: d.url || '/app/', chat: d.chat || null },
+      data: { url: d.url || '/app/', chat: d.chat || null, go: d.go || null, name: d.name || null },
     });
     try {
       if (self.navigator.setAppBadge) {
@@ -27,13 +27,13 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const { url, chat } = e.notification.data || {};
+  const { url, chat, go, name } = e.notification.data || {};
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of cs) {
       if (c.url.includes('/app/')) {
         await c.focus();
-        if (chat) c.postMessage({ chat });
+        if (chat || go) c.postMessage({ chat, go, name });
         return;
       }
     }

@@ -71,6 +71,17 @@ Deno.serve(async (req) => {
     if (body.action === "key") return json({ key: keys.public_key });
 
     webpush.setVapidDetails("mailto:pt@joachimkantola.se", keys.public_key, keys.private_key);
+    // PT:er som har program till klienten eller har skrivit i tråden. Annars alla admins.
+    const coachesOf = async (cid: string) => {
+      const rows = await sql`select distinct coach_id::text as id from public.programs where client_id = ${cid}
+        union select distinct sender::text from public.messages where client_id = ${cid} and sender <> ${cid}`;
+      let ids = rows.map((x) => String(x.id)).filter((id) => id !== u.user.id);
+      if (!ids.length) {
+        const ad = await sql`select id::text as id from public.profiles where role = 'admin'`;
+        ids = ad.map((x) => String(x.id)).filter((id) => id !== u.user.id);
+      }
+      return ids;
+    };
     const send = async (userIds: string[], payload: Record<string, unknown>) => {
       if (!userIds.length) return { sent: 0, removed: 0 };
       const subs = await sql`select endpoint, p256dh, auth from public.push_subs where user_id = any(${userIds}::uuid[])`;
@@ -102,6 +113,32 @@ Deno.serve(async (req) => {
         chat: team || null,
         tag: "testchat",
       });
+      return json({ ok: true, ...r });
+    }
+
+    // PT-chatten: klient skriver -> klientens PT (eller admin), PT skriver -> klienten
+    if (body.action === "pt") {
+      const cid = String(body.client_id || "");
+      if (!cid) return json({ error: "client_id saknas" }, 400);
+      const { data: m } = await userDb.from("messages").select("id,client_id,sender,sender_name,text,created_at")
+        .eq("client_id", cid).eq("sender", u.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!m) return json({ error: "Inget meddelande" }, 404);
+      if (Date.now() - new Date(m.created_at).getTime() > 120_000) return json({ ok: true, sent: 0, old: true });
+      const who = (m.sender_name || "Någon").trim();
+      if (u.user.id !== cid) {
+        const r = await send([cid], { title: `${who} (din PT)`, body: cut(m.text || ""), url: "/app/?go=pt", go: "pt:" + cid, tag: "pt-" + cid });
+        return json({ ok: true, ...r });
+      }
+      const ids = await coachesOf(cid);
+      const r = await send(ids, { title: `${who} · Klientchatt`, body: cut(m.text || ""), url: `/app/?go=pt:${cid}`, go: "pt:" + cid, tag: "pt-" + cid, name: who });
+      return json({ ok: true, ...r });
+    }
+
+    // Veckoavstämning: meddela klientens PT
+    if (body.action === "checkin") {
+      const who = String(body.name || "En klient").slice(0, 60);
+      const ids = await coachesOf(u.user.id);
+      const r = await send(ids, { title: `📋 ${who} har gjort veckoavstämningen`, body: cut(String(body.summary || "Tryck för att läsa")), url: `/app/?go=chk:${u.user.id}`, go: "chk:" + u.user.id, tag: "chk-" + u.user.id, name: who });
       return json({ ok: true, ...r });
     }
 
