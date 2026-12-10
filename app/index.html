@@ -3404,7 +3404,7 @@ Pdf.prototype.build=function(){const N=this.pages.length;this.pages.forEach((p,i
 const MOBILE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function mailProgram(p,who){if(!sb||!sb.functions){toast('Mail fungerar inte här');return}toast('Mailar PDF:en…');
   try{const s=pdfProgram(p,who).build(),pdf=btoa(s),fn=`${p.title} – ${who||''}`.trim()+'.pdf';
-    const body={program_id:p.id,pdf,filename:fn};let {data,error}=await sb.functions.invoke('skicka-program',{body});if(error&&error.context&&error.context.status===404)({data,error}=await sb.functions.invoke('dynamic-processor',{body}));
+    const body={program_id:p.id,pdf,filename:fn};let {data,error}=await sb.functions.invoke('skicka-program',{body});if(error&&(error.name==='FunctionsFetchError'||(error.context&&error.context.status===404)))({data,error}=await sb.functions.invoke('dynamic-processor',{body}));
     if(error){let msg='';try{const j=await error.context.json();msg=j.error||''}catch(e){}toast(msg?'Mailet gick inte: '+msg:'Mailet gick inte. Är mailfunktionen uppsatt i Supabase?');return}
     toast('PDF:en är mailad till '+(data&&data.to||who||'klienten'))}catch(e){toast('Mailet gick inte')}}
 async function pdfDeliver(doc,name){const s=doc.build(),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;
