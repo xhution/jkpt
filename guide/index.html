@@ -34,6 +34,8 @@ h2 .tag{font-size:12px;background:#222;color:var(--mut);padding:3px 8px;border-r
 .help summary{font-weight:700;cursor:pointer}
 .help p{color:var(--mut);margin:8px 0 0;font-size:15px}
 .cta{display:block;text-align:center;background:var(--lime);color:#0a0a0a;font-weight:800;text-decoration:none;padding:15px;border-radius:14px;margin:24px 0 8px}
+.roles{display:grid;gap:8px;margin:12px 0 0}.role{display:flex;gap:10px;background:#0f0f0f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;color:var(--mut)}.role b{color:var(--tx)}.ri{font-size:20px;line-height:1.2}
+.who{margin:0 0 6px;font-size:16px}.who b{color:var(--lime)}
 footer{color:var(--mut);font-size:13px;text-align:center;margin-top:20px}
 @media print{body{background:#fff;color:#000}.step,.help{border-color:#ccc;background:#fff}.tabs,.cta{display:none}.sh p,.lead{color:#333}.step{break-inside:avoid}}
 </style>
@@ -42,7 +44,8 @@ footer{color:var(--mut);font-size:13px;text-align:center;margin-top:20px}
 <main>
 <div class="brand">JOACHIM KANTOLA PT</div>
 <h1>Appen på hemskärmen + aviseringar</h1>
-<p class="lead">Fungerar på alla iPhone med iOS 16.4 eller senare, även nyaste iOS. Tar 1 minut. Då öppnas appen som en vanlig app, och du får en notis när din PT eller ditt lag skriver till dig.</p>
+<p class="who">För <b>tränare</b> i laget, <b>klienter</b> och <b>PT</b>.</p>
+<p class="lead">Fungerar på alla iPhone med iOS 16.4 eller senare, även nyaste iOS. Tar 1 minut. Då öppnas appen som en vanlig app, och du får en notis när någon skriver till dig.</p>
 
 <nav class="tabs"><a href="#iphone" class="on" id="ti">iPhone</a><a href="#android" id="ta">Android</a></nav>
 
@@ -136,7 +139,13 @@ footer{color:var(--mut);font-size:13px;text-align:center;margin-top:20px}
 <text x="118" y="156" font-size="11" fill="#fff" text-anchor="middle" font-family="-apple-system,Helvetica">JK PT</text>
 </svg></div>
 
-<div class="step"><div class="sh"><div class="n">7</div><div><h3>Tryck ”Slå på”</h3><p><b>Klient:</b> öppna chatten med din PT. <b>Tränare:</b> gå till <b>Lag → Chatt</b>. Där ser du rutan nedan, eller knappen med klockan.</p></div></div>
+<div class="step"><div class="sh"><div class="n">7</div><div><h3>Tryck ”Slå på”</h3><p>Där ser du rutan nedan. Vart du går beror på vem du är:</p></div></div>
+<div class="roles">
+<div class="role"><span class="ri">⚽</span><span><b>Tränare i laget</b><br>Gå till <b>Lag → Chatt</b>. Du får notis när en annan tränare skriver i lagchatten.</span></div>
+<div class="role"><span class="ri">💪</span><span><b>Klient</b><br>Öppna <b>chatten med din PT</b>. Du får notis när din PT svarar.</span></div>
+<div class="role"><span class="ri">📋</span><span><b>PT och admin</b><br>Öppna en klient → <b>Chatt</b>. Du får notis när klienter skriver, gör veckoavstämningen eller när någon anmäler sig.</span></div>
+<div class="role"><span class="ri">⚙️</span><span><b>Alla</b><br>Du kan också trycka på din profil uppe till höger → <b>Konto → Aviseringar</b>.</span></div>
+</div>
 <svg class="pic" viewBox="0 0 300 110" role="img" aria-label="Rutan Missa inga meddelanden med knappen Slå på">
 <rect x="1" y="1" width="298" height="108" rx="22" fill="#0a0a0a" stroke="#262626"/>
 <rect x="14" y="24" width="272" height="62" rx="14" fill="#151d06" stroke="#3a4d12"/>
@@ -161,7 +170,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;margin-top:20px}
 <rect x="160" y="110" width="90" height="36" rx="10" fill="none" stroke="#b6f700" stroke-width="4"/>
 </svg></div>
 
-<div class="step"><div class="sh"><div class="n">9</div><div><h3>Klart! Testa gärna</h3><p>Tryck på klockan 🔔 och välj <b>Skicka testavisering</b>. Lås skärmen direkt, så kommer notisen om några sekunder.</p></div></div>
+<div class="step"><div class="sh"><div class="n">9</div><div><h3>Klart! Testa gärna</h3><p>Gå till <b>Konto → Aviseringar</b> (tränare kan också trycka på klockan 🔔 i lagchatten) och välj <b>Skicka testavisering</b>. Lås skärmen direkt, så kommer notisen om några sekunder.</p></div></div>
 <svg class="pic" viewBox="0 0 300 110" role="img" aria-label="En notis från JK PT på låsskärmen">
 <rect x="1" y="1" width="298" height="108" rx="22" fill="url(#wp)"/>
 <rect x="14" y="24" width="272" height="62" rx="16" fill="#ffffffd9"/>
