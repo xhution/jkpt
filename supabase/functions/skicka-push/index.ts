@@ -87,6 +87,24 @@ Deno.serve(async (req) => {
       return { sent, removed };
     };
 
+    // Testavisering som ser ut som ett riktigt chattmeddelande, bara till en själv
+    if (body.action === "testchat") {
+      const team = String(body.team_id || "");
+      let name = "Lagchatten";
+      if (team) {
+        const [t] = await sql`select t.name from public.teams t join public.team_members m on m.team_id = t.id where t.id = ${team} and m.user_id = ${u.user.id}`;
+        if (t) name = String(t.name);
+      }
+      const r = await send([u.user.id], {
+        title: `Testtränare · ${name}`,
+        body: "Hej! Så här ser det ut när någon skriver i lagchatten 👋",
+        url: team ? `/app/?chat=${team}` : "/app/",
+        chat: team || null,
+        tag: "testchat",
+      });
+      return json({ ok: true, ...r });
+    }
+
     if (body.action === "test") {
       const r = await send([u.user.id], { title: "JK PT", body: "Aviseringar fungerar 👍", url: "/app/", tag: "test" });
       return json({ ok: true, ...r });

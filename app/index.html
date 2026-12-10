@@ -4049,7 +4049,15 @@ async function pushOn(){if(!PUSH.ok){if(IOS&&!STANDALONE)return pushHelp();toast
   }catch(e){toast('Kunde inte slå på aviseringar: '+(e&&e.message||e))}}
 async function pushOff(){try{const reg=SWR||await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){await sb.rpc('push_remove',{p_endpoint:s.endpoint});await s.unsubscribe()}}catch(e){}PUSH.on=false;closeSheet();render();toast('Aviseringar av')}
 async function goChat(t){if(!TEAMS.some(x=>x.id===t))return;if(TID!==t){await flush();TID=t;S.teamId=t;S.team=null;lastTS={};lastTeam='';tOpen=null;await teamPull(true);save()}tab='lag';tSub='chatt';try{localStorage.setItem('lyft.tab','lag')}catch(e){}render()}
-Object.assign(PACT,{pushtog:()=>PUSH.on?ask('Stäng av aviseringar','Du får inga aviseringar från lagchatten på den här enheten.','Stäng av',pushOff):pushOn()});
+async function pushTest(){toast('Skickar testavisering…');const r=await sb.functions.invoke('skicka-push',{body:{action:'testchat',team_id:TID||null}});
+  if(r.error){let m='';try{const j=await r.error.context.json();m=(j.error||'')+(j.detail?' ('+j.detail+')':'')}catch(e){}toast('Testet gick inte'+(m?': '+m:''));return}
+  const d=r.data||{};if(!d.sent){toast('Hittade ingen enhet att skicka till. Stäng av och slå på aviseringar igen.');return}
+  closeSheet();toast(document.hidden?'Testavisering skickad':'Skickad! Lås skärmen eller byt app för att se den.')}
+Object.assign(PACT,{
+  pushtog:()=>PUSH.on?openSheet('Aviseringar',`<div class="stack"><p class="mut sm" style="margin:0">Aviseringar är på för den här enheten. Du får en notis när någon annan skriver i lagchatten.</p><button class="btn pri big" data-act="pushtest">Skicka testavisering</button><p class="mut sm" style="margin:0">Testet skickas bara till dig och ser ut som ett riktigt chattmeddelande. På iPhone syns notisen bäst om du låser skärmen direkt efter.</p><button class="btn big" data-act="pushoff">Stäng av aviseringar</button></div>`):pushOn(),
+  pushtest:()=>pushTest(),
+  pushoff:()=>pushOff()
+});
 
 function openSheet(t,html){$('#shT').textContent=t;$('#shB').innerHTML=html;$('#sheet').hidden=false;mountHolos($('#shB'))}
 function closeSheet(){$('#sheet').hidden=true;sheetCb=null}
