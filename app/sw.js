@@ -12,6 +12,8 @@ self.addEventListener('push', (e) => {
       badge: 'icon-192-v3.png',
       tag: d.tag || undefined,
       renotify: !!d.tag,
+      requireInteraction: true,
+      vibrate: [200, 100, 200],
       data: { url: d.url || '/app/', chat: d.chat || null },
     });
     try {
