@@ -492,7 +492,8 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 #toast.show{transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){#toast,#rest .fill{transition:none}.demo .b{animation:none;opacity:0}.aiworkspin,.aiworkbar i{animation:none}}
 @media (max-width:380px){.setrow{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 46px 30px;gap:6px}.chk{width:46px}}
-.emcard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:10px}.emcard strong{word-break:break-all}
+.pushsteps{margin:0;padding-left:20px;line-height:1.6}.emcard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:10px}.emcard strong{word-break:break-all}
+.tchead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 8px}.tchead p{flex:1}.tchead .btn.bell{flex:none;width:auto;min-height:0;white-space:nowrap;padding:7px 12px;font-size:13px;background:var(--card)}.btn.bell.on{border-color:var(--acc,#c6ff00)}
 </style>
 </head>
 <body>
@@ -821,8 +822,9 @@ async function afterLogin(user){
     H=remote.filter(s=>!PEND.wd.includes(s.id)).concat(localOnly).sort((a,b)=>b.date.localeCompare(a.date));
     await loadTeams();
     if(!TEAMS.some(t=>t.id===TID))TID=S.teamId&&TEAMS.some(t=>t.id===S.teamId)?S.teamId:(TEAMS[0]?TEAMS[0].id:null);
+    if(CHATLINK&&TEAMS.some(t=>t.id===CHATLINK)){if(TID!==CHATLINK){TID=CHATLINK;S.teamId=CHATLINK;S.team=null;lastTS={};lastTeam=''}tab='lag';tSub='chatt';CHATLINK=null;try{history.replaceState(null,'',location.pathname)}catch(e){}}
     if(!TID){S.team=null;lastTS={};lastTeam=''}
-    lsSave();render();
+    lsSave();render();pushSync();
     if(TID)await teamPull(true);
     await flush();
     ptLoad();chatUnread();if(!window.__chu)window.__chu=setTimeout(()=>{if(TID)tcCount()},4000);
@@ -876,7 +878,7 @@ const APPURL=()=>location.origin+location.pathname;
 async function acctSheet(){
   if(!ME)return;const p=PROF||{},adm=p.role==='admin';
   openSheet('Konto',`<div class="stack"><div class="signed"><span class="av on">${esc((dispName()[0]||'?').toUpperCase())}</span><span><b>Inloggad som ${esc(dispName())}</b><br><span class="mut sm">${esc(ME.email||'')}</span></span><span class="rtag ${esc(p.role||'client')}">${ROLE[p.role]||'Klient'}</span></div>${(()=>{const R=(a,t,sb2,x='')=>`<button class="arow" data-act="${a}"${x}><span><strong>${t}</strong><small>${sb2}</small></span><span class="chev">›</span></button>`,coach=p.role==='admin'||p.role==='coach',lead=p.role==='leader';
-  return `<div class="agrp">${R('myemail','Min e-post',esc(ME.email||''))}${lead?'':R('mpopen','Min profil','Mål, mått, kost och skador')}${lead?'':R('remopen','Påminnelser','Lägg in passen i kalendern')}${coach?R('ptopen2','Mina klienter','Program, kostplaner, pass och mått'):''}${adm?R('invjump','Bjud in','Klienter, PT och tränare'):''}</div>
+  return `<div class="agrp">${R('myemail','Min e-post',esc(ME.email||''))}${R('pushtog','Aviseringar',PUSH.on?'På på den här enheten':'Av. Tryck för att slå på')}${lead?'':R('mpopen','Min profil','Mål, mått, kost och skador')}${lead?'':R('remopen','Påminnelser','Lägg in passen i kalendern')}${coach?R('ptopen2','Mina klienter','Program, kostplaner, pass och mått'):''}${adm?R('invjump','Bjud in','Klienter, PT och tränare'):''}</div>
   ${(PROF._real||PROF.role)==='admin'?`<div class="agrp"><div class="vah"><strong>Visa appen som</strong><small>Se menyer och sidor som en annan roll, med din egen data</small></div><div class="varow">${['client','coach','leader'].map(r=>`<button class="btn${PROF.role===r&&PROF._real?' pri':''}" data-act="viewas" data-v="${r}">${ROLE[r]}</button>`).join('')}</div>${PROF._real?`<button class="btn txt" style="margin-bottom:10px" data-act="viewas" data-v="">Avsluta, tillbaka som Admin</button>`:''}</div>`:''}
   ${lead?'':`<div class="agrp">${R('bkopen','Importera från annan app','Strong, Hevy eller FitNotes')}${R('bkopen','Säkerhetskopia','Spara eller läs in all din data')}${R((PT.progs||[]).length?'pdfopen':'pdfplan','Ladda ner mina PDF:er','Träningsprogram och kostschema')}</div>`}`})()}<label class="pf"><span>Namn som visas</span><input id="accn" value="${esc(p.name||'')}"></label><p class="mut sm" style="margin:0">${SYNC[syncK]||''}</p><button class="btn big alog" data-act="logout">Logga ut</button></div>${adm?`<h3 id="invh" style="margin:22px 0 6px">Bjud in en person</h3><div class="card stack" style="padding:12px"><label class="pf"><span>Behörighet</span><select id="invr"><option value="client">Klient</option><option value="coach">PT</option><option value="leader">Tränare</option><option value="admin">Admin</option></select></label><input id="invn" placeholder="Namn, t.ex. Anna (valfritt)" aria-label="Namn"><button class="btn pri" data-act="invnew">Skapa inbjudan</button><div id="invout"></div><p class="mut sm" style="margin:0"><b>Klient:</b> egen träning, kost och det PT:n skickar. <b>PT:</b> gym- och kostdelen och Mina klienter, inte lagdelen. <b>Tränare:</b> bara lagdelen, med planering, övningar och lagchatten, och kan skapa lag. <b>Admin:</b> allt, även användare och roller.</p></div><h3 style="margin:22px 0 6px">Väntande inbjudningar</h3><div id="invlist"><p class="mut">Laddar…</p></div><h3 style="margin:22px 0 6px">Användare</h3><div id="ulist"><p class="mut">Laddar…</p></div>`:''}`);
   if(adm){loadUsers();loadInvites()}
@@ -2588,7 +2590,7 @@ Object.assign(TACT,{
     $('#invout').innerHTML=`<div class="invbox"><span class="mut sm">Inbjudan som ${ROLE[role].toLowerCase()}</span><b class="code">${c}</b><span class="sm" style="overflow-wrap:anywhere">${esc(APPURL())}#kod-${c}</span><button class="btn pri" data-act="invcopy" data-c="${c}" data-n="${esc(note)}">Kopiera inbjudan</button></div>`;$('#invn').value='';loadInvites()},
   invcopy:async b=>{const t=invText(b.dataset.c,b.dataset.n);try{await navigator.clipboard.writeText(t);toast('Kopierat, klistra in i sms eller mejl')}catch(e){toast('Koden är '+b.dataset.c)}},
   invdel:b=>{sb.from('invites').delete().eq('code',b.dataset.c).then(()=>loadInvites())},
-  logout:()=>ask('Logga ut','Du loggas ut från den här telefonen.','Logga ut',async()=>{await flush();try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem('jk.last')}catch(e){}location.reload()}),
+  logout:()=>ask('Logga ut','Du loggas ut från den här telefonen.','Logga ut',async()=>{await flush();await pushUnbind();try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem('jk.last')}catch(e){}location.reload()}),
   client:b=>clientSheet(b.dataset.id,b.dataset.n),
   aforgot:()=>showAuth('forgot'),
   alogin:()=>showAuth('login'),
@@ -3838,11 +3840,11 @@ function tcPaint(){const b=$('#tcbox');if(!b)return;const l0=$('#tclist'),atEnd=
   b.innerHTML=tcHtml();const l=$('#tclist');if(l&&atEnd)l.scrollTop=l.scrollHeight;const t=$('#tctxt');if(t&&keep)t.value=keep}
 function tcDrillHtml(m){const d=CHATDR['tm_'+m.id];if(!d)return '';
   return `<div class="tcd">${d.steps&&d.steps.length>1?tcStepsHtml(m,d):d.d?`<div class="dimg dwrap">${diag(d.d)}<button class="p3d" data-act="fb3d" data-id="${esc(d.id)}" aria-label="Visa övningen i 3D">▶ 3D</button></div>`:''}<div class="tcdb"><span class="kpl">${esc(d.cat||'Övning')}${d.min?` · ${d.min} min`:''}</span><strong>${esc(d.n)}</strong>${d.st&&d.st.length?`<details><summary><span class="mut sm">Så gör man, ${d.st.length} steg</span></summary><ol class="tips">${d.st.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${d.cp&&d.cp.length?`<div class="cpts"><b>Tänk på</b><ul>${d.cp.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${d.eq&&d.eq.length?`<p class="mut sm">Utrustning: ${esc(d.eq.join(', '))}</p>`:''}</details>`:''}<div class="row" style="margin-top:6px"><button class="btn" data-act="tcsave" data-id="${esc(m.id)}">Spara i banken</button><button class="btn" data-act="tcredraw" data-id="${esc(m.id)}">✏️ Rita om</button></div></div></div>`}
-function tchatView(){return `<p class="mut sm" style="margin:6px 0 8px">Bara tränarna i ${esc(T().name)} ser chatten.</p><div id="tcbox">${TC.tid===TID&&TC.msgs.length?tcHtml():'<p class="mut">Laddar…</p>'}</div>`}
+function tchatView(){return `<div class="tchead"><p class="mut sm" style="margin:0">Bara tränarna i ${esc(T().name)} ser chatten.</p><button class="btn bell${PUSH.on?' on':''}" data-act="pushtog">${PUSH.on?'🔔 På':'🔕 Aviseringar'}</button></div><div id="tcbox">${TC.tid===TID&&TC.msgs.length?tcHtml():'<p class="mut">Laddar…</p>'}</div>`}
 function tcAfter(){tcBadge();if(tab!=='lag'||!TID){tcStop();return}if(tSub==='chatt'){const l=$('#tclist');if(l)l.scrollTop=l.scrollHeight;tcLoad();tcSub();if(!TC.t)TC.t=setInterval(()=>{if(!document.hidden&&$('#tcbox'))tcLoad(true);else if(!$('#tcbox'))tcStop()},TC.ch?20000:6000)}else{tcStop();tcCount()}}
 function tcStop(){if(TC.t)clearInterval(TC.t);TC.t=null;tcUnsub()}
 async function tcCount(){if(!sb||!TID||TC.err||!tabsFor().includes('lag'))return;const since=tcSeen()[TID]||'1970-01-01';const r=await sb.from('team_messages').select('id',{count:'exact',head:true}).eq('team_id',TID).neq('sender',ME.id).gt('created_at',since);if(r.error)return;const n=r.count||0;if(n!==TC.unread){TC.unread=n;tcBadge();const b=document.querySelector('[data-act=tsub][data-v=chatt]');if(b)b.innerHTML='Chatt'+(n?` <span class="chn">${n}</span>`:'')}}
-async function tcPost(row){if(!sb||!TID)return false;if(TC.reply&&TC.v3)row=Object.assign({reply_to:TC.reply},row);const r=await sb.from('team_messages').insert(Object.assign({team_id:TID,sender_name:dispName()},row));if(!r.error){TC.reply=null}if(r.error){toast(TC.err||/team_messages/.test(r.error.message||'')?'Kör databaskod del 6 först':'Kunde inte skicka');return false}if(tSub!=='chatt'){tSub='chatt';render()}else tcLoad();return true}
+async function tcPost(row){if(!sb||!TID)return false;if(TC.reply&&TC.v3)row=Object.assign({reply_to:TC.reply},row);const r=await sb.from('team_messages').insert(Object.assign({team_id:TID,sender_name:dispName()},row));if(!r.error){TC.reply=null;const t0=TID;sb.functions.invoke('skicka-push',{body:{action:'team',team_id:t0}}).catch(()=>{})}if(r.error){toast(TC.err||/team_messages/.test(r.error.message||'')?'Kör databaskod del 6 först':'Kunde inte skicka');return false}if(tSub!=='chatt'){tSub='chatt';render()}else tcLoad();return true}
 const drillOut=d=>({n:d.n,cat:d.cat||d.tag||'Egen',min:d.min||'',lvl:d.lvl||'',pl:d.kind==='fb'?d.pl:'',st:(d.st||[]).slice(0,30),cp:(d.cp||[]).slice(0,10),eq:(d.eq||[]).slice(0,15),d:d.d||'',steps:Array.isArray(d.steps)&&d.steps.length>1?d.steps.slice(0,8).map(x=>({d:String(x.d||''),t:String(x.t||'').slice(0,200)})):undefined,img:d.img&&/^img\//.test(d.img)?d.img:'',src:d.id&&!/^tm_|^cd/.test(d.id)?d.id:''});
 /* ritverktyg */
 let ED=null;
@@ -4018,6 +4020,36 @@ Object.assign(PACT,{
     if(r.error){let m='Kunde inte byta e-post.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){if(/not found|404/i.test(String(r.error.message)))m='Funktionen andra-mail är inte uppladdad i Supabase än.'}er.textContent=m;return}
     ptC.e=v;closeSheet();toast('E-post ändrad till '+v);render()}
 });
+
+/* Pushaviseringar */
+let CHATLINK=null;try{CHATLINK=new URLSearchParams(location.search).get('chat')}catch(e){}
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const PUSH={on:false,ok:'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window,key:null};
+let SWR=null;
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(async r=>{SWR=r;await pushState();if(ME)render()}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.chat)goChat(e.data.chat)})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}if(SWR&&SWR.getNotifications)SWR.getNotifications().then(ns=>ns.forEach(n=>n.close())).catch(()=>{})}});
+async function pushState(){try{const s=SWR&&await SWR.pushManager.getSubscription();PUSH.on=!!s&&Notification.permission==='granted'}catch(e){PUSH.on=false}}
+const b64u=x=>{const p='='.repeat((4-x.length%4)%4),b=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pushSync(){try{if(!sb||!ME||!SWR)return;const s=await SWR.pushManager.getSubscription();if(!s||Notification.permission!=='granted')return;const j=s.toJSON();await sb.rpc('push_save',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}catch(e){}}
+async function pushUnbind(){try{if(!sb||!SWR)return;const s=await SWR.pushManager.getSubscription();if(s)await sb.rpc('push_remove',{p_endpoint:s.endpoint})}catch(e){}}
+function pushHelp(){openSheet('Slå på aviseringar',`<div class="stack"><p style="margin:0">På iPhone fungerar aviseringar bara när appen ligger på hemskärmen.</p><ol class="pushsteps"><li>Öppna <b>joachimkantola.se/app</b> i <b>Safari</b>.</li><li>Tryck på <b>Dela</b> (fyrkanten med pilen).</li><li>Välj <b>Lägg till på hemskärmen</b> och tryck <b>Lägg till</b>.</li><li>Öppna appen från <b>ikonen på hemskärmen</b> och logga in.</li><li>Gå till <b>Lag → Chatt</b> och tryck <b>🔕 Aviseringar</b>.</li></ol><p class="mut sm" style="margin:0">Kräver iOS 16.4 eller senare.</p><button class="btn big" data-act="shclose">Okej</button></div>`)}
+async function pushOn(){if(!PUSH.ok){if(IOS&&!STANDALONE)return pushHelp();toast('Den här webbläsaren stöder inte aviseringar');return}
+  let perm=Notification.permission;if(perm==='default')perm=await Notification.requestPermission();
+  if(perm!=='granted'){toast(IOS?'Aviseringar är nekade. Slå på dem i Inställningar → Aviseringar → JK PT.':'Aviseringar är blockerade i webbläsaren');return}
+  toast('Slår på aviseringar…');
+  try{if(!PUSH.key){const r=await sb.functions.invoke('skicka-push',{body:{action:'key'}});if(r.error||!r.data||!r.data.key){let m='';try{const j=await r.error.context.json();m=j.error||''}catch(e){}toast(m||'Kunde inte slå på. Är skicka-push uppe i Supabase?');return}PUSH.key=r.data.key}
+    const reg=SWR||await navigator.serviceWorker.ready;SWR=reg;let s=await reg.pushManager.getSubscription();
+    if(s){const k=s.options&&s.options.applicationServerKey;if(k&&btoa(String.fromCharCode(...new Uint8Array(k))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')!==PUSH.key){await s.unsubscribe();s=null}}
+    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(PUSH.key)});
+    const j=s.toJSON(),r2=await sb.rpc('push_save',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+    if(r2.error){toast('Kör databaskod del 10 (10_push.sql) först');return}
+    PUSH.on=true;closeSheet();render();toast('Aviseringar på 🔔');sb.functions.invoke('skicka-push',{body:{action:'test'}}).catch(()=>{})
+  }catch(e){toast('Kunde inte slå på aviseringar: '+(e&&e.message||e))}}
+async function pushOff(){try{const reg=SWR||await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){await sb.rpc('push_remove',{p_endpoint:s.endpoint});await s.unsubscribe()}}catch(e){}PUSH.on=false;closeSheet();render();toast('Aviseringar av')}
+async function goChat(t){if(!TEAMS.some(x=>x.id===t))return;if(TID!==t){await flush();TID=t;S.teamId=t;S.team=null;lastTS={};lastTeam='';tOpen=null;await teamPull(true);save()}tab='lag';tSub='chatt';try{localStorage.setItem('lyft.tab','lag')}catch(e){}render()}
+Object.assign(PACT,{pushtog:()=>PUSH.on?ask('Stäng av aviseringar','Du får inga aviseringar från lagchatten på den här enheten.','Stäng av',pushOff):pushOn()});
 
 function openSheet(t,html){$('#shT').textContent=t;$('#shB').innerHTML=html;$('#sheet').hidden=false;mountHolos($('#shB'))}
 function closeSheet(){$('#sheet').hidden=true;sheetCb=null}

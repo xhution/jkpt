@@ -1,0 +1,116 @@
+// JoachimKantola PT – skickar pushaviseringar när någon skriver i lagchatten.
+// Läggs in i Supabase → Edge Functions → Deploy a new function → namn: skicka-push
+// Behöver inga egna secrets. Nycklarna skapas automatiskt första gången.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+// Nya nycklar (SUPABASE_*_KEYS) i första hand, gamla som reserv
+const pick = (dict: string, legacy: string) => {
+  try {
+    const j = JSON.parse(Deno.env.get(dict) || "{}");
+    const v = j.default || Object.values(j)[0];
+    if (v) return String(v);
+  } catch (_) { /* */ }
+  return Deno.env.get(legacy) || "";
+};
+
+const cut = (s: string, n = 140) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+
+type Msg = { kind?: string; text?: string | null; drill?: Record<string, unknown> | null; data?: Record<string, unknown> | null; sender_name?: string | null; created_at: string };
+function preview(m: Msg) {
+  const d = (m.data || {}) as Record<string, string>, t = (m.text || "").trim();
+  if (m.kind === "poll") return "📊 Omröstning: " + (d.q || "");
+  if (m.kind === "rsvp") return "📅 Kallelse: " + (d.title || d.t || d.n || "");
+  if (m.kind === "sess") return "📋 Pass: " + (d.title || "");
+  if (m.kind === "img") return "📷 Bild" + (t ? ": " + t : "");
+  if (m.drill) {
+    const dr = m.drill as Record<string, string>;
+    return "⚽ " + (dr.n || dr.name || "Övning") + (t ? " – " + t : "");
+  }
+  return t || "Nytt meddelande";
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Fel metod" }, 405);
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const anon = pick("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+    const secret = pick("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
+
+    const userDb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    const { data: u } = await userDb.auth.getUser();
+    if (!u?.user) return json({ error: "Inte inloggad" }, 401);
+    const admin = createClient(url, secret, { auth: { persistSession: false } });
+
+    // Hämta eller skapa nycklarna
+    let { data: keys, error: kerr } = await admin.from("push_keys").select("public_key,private_key").eq("id", 1).maybeSingle();
+    if (kerr) return json({ error: "Kör databaskod del 10 först", detail: kerr.message }, 500);
+    if (!keys) {
+      const k = webpush.generateVAPIDKeys();
+      await admin.from("push_keys").upsert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
+      ({ data: keys } = await admin.from("push_keys").select("public_key,private_key").eq("id", 1).maybeSingle());
+      if (!keys) return json({ error: "Kunde inte skapa nycklar" }, 500);
+    }
+
+    const body = await req.json().catch(() => ({}));
+    if (body.action === "key") return json({ key: keys.public_key });
+
+    webpush.setVapidDetails("mailto:pt@joachimkantola.se", keys.public_key, keys.private_key);
+    const send = async (userIds: string[], payload: Record<string, unknown>) => {
+      if (!userIds.length) return { sent: 0, removed: 0 };
+      const { data: subs } = await admin.from("push_subs").select("endpoint,p256dh,auth").in("user_id", userIds);
+      let sent = 0, removed = 0;
+      await Promise.all((subs || []).map(async (s) => {
+        try {
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 86400, urgency: "high" });
+          sent++;
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) { await admin.from("push_subs").delete().eq("endpoint", s.endpoint); removed++; }
+        }
+      }));
+      return { sent, removed };
+    };
+
+    if (body.action === "test") {
+      const r = await send([u.user.id], { title: "JK PT", body: "Aviseringar fungerar 👍", url: "/app/", tag: "test" });
+      return json({ ok: true, ...r });
+    }
+
+    if (body.action === "team") {
+      const team = String(body.team_id || "");
+      if (!team) return json({ error: "team_id saknas" }, 400);
+      // Senaste meddelandet från den som anropar. Läses med användarens egna rättigheter.
+      const { data: m } = await userDb.from("team_messages").select("*")
+        .eq("team_id", team).eq("sender", u.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!m) return json({ error: "Inget meddelande" }, 404);
+      if (Date.now() - new Date(m.created_at).getTime() > 120_000) return json({ ok: true, sent: 0, old: true });
+      const [{ data: t }, { data: mem }] = await Promise.all([
+        admin.from("teams").select("name").eq("id", team).maybeSingle(),
+        admin.from("team_members").select("user_id").eq("team_id", team),
+      ]);
+      const ids = (mem || []).map((x) => x.user_id).filter((id) => id !== u.user.id);
+      const who = (m.sender_name || "Någon").trim();
+      const r = await send(ids, {
+        title: cut(`${who} · ${t?.name || "Lagchatten"}`, 60),
+        body: cut(preview(m as Msg)),
+        url: `/app/?chat=${team}`,
+        chat: team,
+        tag: "lag-" + team,
+      });
+      return json({ ok: true, ...r });
+    }
+    return json({ error: "Okänd åtgärd" }, 400);
+  } catch (e) {
+    return json({ error: "Något gick fel", detail: String(e).slice(0, 300) }, 500);
+  }
+});
