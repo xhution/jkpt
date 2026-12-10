@@ -49,6 +49,36 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL")!;
     const anon = pick("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
 
+    // Schemalagd påminnelse (körs av databasen varje söndag, se 11_paminnelser.sql)
+    const cronTok = req.headers.get("x-cron");
+    if (cronTok) {
+      const [sec] = await sql`select v from public.app_secrets where k = 'cron'`.catch(() => [] as { v: string }[]);
+      if (!sec || sec.v !== cronTok) return json({ error: "Fel nyckel" }, 401);
+      const [k0] = await sql`select public_key, private_key from public.push_keys where id = 1`;
+      if (!k0) return json({ ok: true, sent: 0 });
+      webpush.setVapidDetails("mailto:pt@joachimkantola.se", k0.public_key, k0.private_key);
+      const d = new Date(), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), n = t.getUTCDay() || 7;
+      t.setUTCDate(t.getUTCDate() + 4 - n);
+      const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)), wk = t.getUTCFullYear() + "-V" + String(Math.ceil(((t.getTime() - y0.getTime()) / 864e5 + 1) / 7)).padStart(2, "0");
+      const rows = await sql`select s.endpoint, s.p256dh, s.auth, coalesce(u.data->'chk','[]'::jsonb) as chk
+        from public.push_subs s join public.profiles p on p.id = s.user_id left join public.user_state u on u.user_id = s.user_id
+        where p.role = 'client'`;
+      let sent = 0;
+      for (const r of rows) {
+        const done = Array.isArray(r.chk) && r.chk.some((c: { w?: string }) => c && c.w === wk);
+        if (done) continue;
+        try {
+          await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } },
+            JSON.stringify({ title: "📋 Dags för veckoavstämning", body: "Två minuter: sömn, energi, vikt och hur veckan gick.", url: "/app/?go=chk", go: "chk", tag: "chk-paminn" }), { TTL: 43200 });
+          sent++;
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) await sql`delete from public.push_subs where endpoint = ${r.endpoint}`;
+        }
+      }
+      return json({ ok: true, sent, week: wk });
+    }
+
     const userDb = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await userDb.auth.getUser();
     if (!u?.user) return json({ error: "Inte inloggad" }, 401);
@@ -139,6 +169,20 @@ Deno.serve(async (req) => {
       const who = String(body.name || "En klient").slice(0, 60);
       const ids = await coachesOf(u.user.id);
       const r = await send(ids, { title: `📋 ${who} har gjort veckoavstämningen`, body: cut(String(body.summary || "Tryck för att läsa")), url: `/app/?go=chk:${u.user.id}`, go: "chk:" + u.user.id, tag: "chk-" + u.user.id, name: who });
+      return json({ ok: true, ...r });
+    }
+
+    // PT påminner en klient manuellt
+    if (body.action === "remind") {
+      const { data: isCoach } = await userDb.rpc("is_coach");
+      if (!isCoach) return json({ error: "Bara PT kan skicka påminnelser" }, 403);
+      const cid = String(body.client_id || "");
+      if (!cid) return json({ error: "client_id saknas" }, 400);
+      const who = String(body.name || "Din PT").slice(0, 40);
+      const msg = body.kind === "train"
+        ? { title: `💪 ${who} påminner`, body: "Dags för ett pass! Öppna appen och kör dagens träning.", url: "/app/", tag: "rem-train" }
+        : { title: `📋 ${who} påminner`, body: "Gör veckoavstämningen, det tar två minuter.", url: "/app/?go=chk", go: "chk", tag: "rem-chk" };
+      const r = await send([cid], msg);
       return json({ ok: true, ...r });
     }
 
