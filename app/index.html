@@ -492,6 +492,7 @@ canvas.hth{background:radial-gradient(120% 90% at 50% 100%,rgba(182,247,0,.18),r
 #toast.show{transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){#toast,#rest .fill{transition:none}.demo .b{animation:none;opacity:0}.aiworkspin,.aiworkbar i{animation:none}}
 @media (max-width:380px){.setrow{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 46px 30px;gap:6px}.chk{width:46px}}
+.emcard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:10px}.emcard strong{word-break:break-all}
 </style>
 </head>
 <body>
@@ -875,7 +876,7 @@ const APPURL=()=>location.origin+location.pathname;
 async function acctSheet(){
   if(!ME)return;const p=PROF||{},adm=p.role==='admin';
   openSheet('Konto',`<div class="stack"><div class="signed"><span class="av on">${esc((dispName()[0]||'?').toUpperCase())}</span><span><b>Inloggad som ${esc(dispName())}</b><br><span class="mut sm">${esc(ME.email||'')}</span></span><span class="rtag ${esc(p.role||'client')}">${ROLE[p.role]||'Klient'}</span></div>${(()=>{const R=(a,t,sb2,x='')=>`<button class="arow" data-act="${a}"${x}><span><strong>${t}</strong><small>${sb2}</small></span><span class="chev">›</span></button>`,coach=p.role==='admin'||p.role==='coach',lead=p.role==='leader';
-  return `<div class="agrp">${lead?'':R('mpopen','Min profil','Mål, mått, kost och skador')}${lead?'':R('remopen','Påminnelser','Lägg in passen i kalendern')}${coach?R('ptopen2','Mina klienter','Program, kostplaner, pass och mått'):''}${adm?R('invjump','Bjud in','Klienter, PT och tränare'):''}</div>
+  return `<div class="agrp">${R('myemail','Min e-post',esc(ME.email||''))}${lead?'':R('mpopen','Min profil','Mål, mått, kost och skador')}${lead?'':R('remopen','Påminnelser','Lägg in passen i kalendern')}${coach?R('ptopen2','Mina klienter','Program, kostplaner, pass och mått'):''}${adm?R('invjump','Bjud in','Klienter, PT och tränare'):''}</div>
   ${(PROF._real||PROF.role)==='admin'?`<div class="agrp"><div class="vah"><strong>Visa appen som</strong><small>Se menyer och sidor som en annan roll, med din egen data</small></div><div class="varow">${['client','coach','leader'].map(r=>`<button class="btn${PROF.role===r&&PROF._real?' pri':''}" data-act="viewas" data-v="${r}">${ROLE[r]}</button>`).join('')}</div>${PROF._real?`<button class="btn txt" style="margin-bottom:10px" data-act="viewas" data-v="">Avsluta, tillbaka som Admin</button>`:''}</div>`:''}
   ${lead?'':`<div class="agrp">${R('bkopen','Importera från annan app','Strong, Hevy eller FitNotes')}${R('bkopen','Säkerhetskopia','Spara eller läs in all din data')}${R((PT.progs||[]).length?'pdfopen':'pdfplan','Ladda ner mina PDF:er','Träningsprogram och kostschema')}</div>`}`})()}<label class="pf"><span>Namn som visas</span><input id="accn" value="${esc(p.name||'')}"></label><p class="mut sm" style="margin:0">${SYNC[syncK]||''}</p><button class="btn big alog" data-act="logout">Logga ut</button></div>${adm?`<h3 id="invh" style="margin:22px 0 6px">Bjud in en person</h3><div class="card stack" style="padding:12px"><label class="pf"><span>Behörighet</span><select id="invr"><option value="client">Klient</option><option value="coach">PT</option><option value="leader">Tränare</option><option value="admin">Admin</option></select></label><input id="invn" placeholder="Namn, t.ex. Anna (valfritt)" aria-label="Namn"><button class="btn pri" data-act="invnew">Skapa inbjudan</button><div id="invout"></div><p class="mut sm" style="margin:0"><b>Klient:</b> egen träning, kost och det PT:n skickar. <b>PT:</b> gym- och kostdelen och Mina klienter, inte lagdelen. <b>Tränare:</b> bara lagdelen, med planering, övningar och lagchatten, och kan skapa lag. <b>Admin:</b> allt, även användare och roller.</p></div><h3 style="margin:22px 0 6px">Väntande inbjudningar</h3><div id="invlist"><p class="mut">Laddar…</p></div><h3 style="margin:22px 0 6px">Användare</h3><div id="ulist"><p class="mut">Laddar…</p></div>`:''}`);
   if(adm){loadUsers();loadInvites()}
@@ -2815,7 +2816,7 @@ async function ptAfter(){
     const info=c=>{const days=c.last_workout?Math.floor((Date.now()-new Date(c.last_workout))/864e5):null,un=CH.ptUnread[c.id]||0,nw=c.last_workout&&(!seen[c.id]||c.last_workout>seen[c.id]);let flag='',need=false;
       if(un){flag=`${un} ${un===1?'oläst meddelande':'olästa meddelanden'}`;need=true}else if(days==null){flag='Har inte loggat något pass än';need=true}else if(days>=7){flag=`Har inte loggat på ${days} dagar`;need=true}else if(nw)flag='Nytt pass att titta på';else flag=c.progs?'Följer planen':'Inget program än';
       if(!c.progs&&!need){need=true;flag='Behöver ett program'}return {days,un,nw,flag,need}};
-    const card=c=>{const i=info(c);return `<button class="crow" data-act="ptclient" data-id="${esc(c.id)}" data-n="${esc(c.name||c.email)}"><span class="cav">${esc(((c.name||c.email||'?')[0]).toUpperCase())}</span><span class="ci2"><strong>${esc(c.name||c.email)}</strong><small>${c.last_workout?'Senast '+fdate(c.last_workout):'Inget pass än'} · ${c.n30} pass på 30 dagar${c.progs?` · ${c.progs} program`:''}</small><b class="${i.need?'warn':'good'}">${esc(i.flag)}</b></span>${i.un?`<span class="badge">${i.un}</span>`:'<span class="chev">›</span>'}</button>`};
+    const card=c=>{const i=info(c);return `<button class="crow" data-act="ptclient" data-id="${esc(c.id)}" data-n="${esc(c.name||c.email)}" data-e="${esc(c.email||'')}"><span class="cav">${esc(((c.name||c.email||'?')[0]).toUpperCase())}</span><span class="ci2"><strong>${esc(c.name||c.email)}</strong><small>${c.last_workout?'Senast '+fdate(c.last_workout):'Inget pass än'} · ${c.n30} pass på 30 dagar${c.progs?` · ${c.progs} program`:''}</small><b class="${i.need?'warn':'good'}">${esc(i.flag)}</b></span>${i.un?`<span class="badge">${i.un}</span>`:'<span class="chev">›</span>'}</button>`};
     const A2=PTL.map(c=>[c,info(c)]),nd=A2.filter(x=>x[1].need).sort((a,b)=>b[1].un-a[1].un||(b[1].days??999)-(a[1].days??999)).map(x=>x[0]),ok=A2.filter(x=>!x[1].need).map(x=>x[0]);
     const sub=document.querySelector('.pth');if(sub)sub.insertAdjacentHTML('afterend','');
     el.innerHTML=PTL.length?`<p class="mut" style="margin:-4px 0 10px">${PTL.length} ${PTL.length===1?'klient':'klienter'}${nd.length?` · ${nd.length} behöver dig`:''}</p>${nd.length?`<div class="clbl warn">BEHÖVER DIG</div><div class="card cl">${nd.map(card).join('')}</div>`:''}${ok.length?`<div class="clbl good">GÅR BRA</div><div class="card cl">${ok.map(card).join('')}</div>`:''}`:'<p class="mut">Inga klienter än.</p>';return}
@@ -2824,7 +2825,7 @@ async function ptAfter(){
   if(ptSub==='prof'){let cp={};try{const r=await sb.from('user_state').select('data').eq('user_id',cid).maybeSingle();cp=(r.data&&r.data.data&&r.data.data.myprof)||{}}catch(e){}
     if(!$('#ptbody')||!ptC||ptC.id!==cid)return;const P=Object.assign({},cp,(S.ptprof||{})[cid]||{});
     const GL=Object.fromEntries(PGOALS),sumP=[P.sex==='k'?'Kvinna':P.sex==='m'?'Man':'',P.age?P.age+' år':'',P.h?P.h+' cm':'',P.w?String(P.w).replace('.',',')+' kg':'',GL[P.goal]||'',P.days?`${P.days} pass/vecka`:'',P.inj?'Skada: '+P.inj:''].filter(Boolean).join(' · ');
-    el.innerHTML=`<div id="cibox"><p class="mut">Gör avstämning…</p></div><details class="card pfd"${P.age||P.w?'':' open'}><summary><span><strong>Profil</strong><small>${esc(sumP||'Inte ifylld än. Tryck för att fylla i.')}</small></span><span class="chev">›</span></summary>${Object.keys(cp).length?`<p class="mut sm" style="margin:8px 0">${esc(ptC.n)} har fyllt i sin egen profil. Dina ändringar här gäller före klientens svar.</p>`:''}${profHtml(P)}</details>`;
+    el.innerHTML=`<div id="cibox"><p class="mut">Gör avstämning…</p></div><div class="card emcard"><span><small class="mut">E-post (inloggning och PDF-mail)</small><br><strong>${esc(ptC.e||'Saknas')}</strong></span><button class="btn" data-act="cemail">Ändra</button></div><details class="card pfd"${P.age||P.w?'':' open'}><summary><span><strong>Profil</strong><small>${esc(sumP||'Inte ifylld än. Tryck för att fylla i.')}</small></span><span class="chev">›</span></summary>${Object.keys(cp).length?`<p class="mut sm" style="margin:8px 0">${esc(ptC.n)} har fyllt i sin egen profil. Dina ändringar här gäller före klientens svar.</p>`:''}${profHtml(P)}</details>`;
     ptTiles(cid);
     if(PFS&&PFS.cid===cid)profOut();profAfter(cid);CI=null;checkIn(cid,P).then(c=>{CI=c;const b=$('#cibox');if(b)b.innerHTML=c?ciHtml():'<p class="mut">Kunde inte göra avstämningen. Har du kört databaskod del 3?</p>'});return}
   if(ptSub==='prog'||ptSub==='kost'){const kind=ptSub==='prog'?'training':'diet';const r=await sb.from('programs').select('id,kind,title,data,active,coach_name,updated_at').eq('client_id',cid).eq('kind',kind).order('updated_at',{ascending:false});if(!$('#ptbody'))return;
@@ -2902,7 +2903,7 @@ const PACT={
   ptopen:()=>{tab='pt';ptC=null;ptEdit=null;render();$('#scroll').scrollTop=0},
   ptopen2:()=>{closeSheet();PACT.ptopen()},
   ptback:()=>{ptC=null;render()},
-  ptclient:b=>{ptC={id:b.dataset.id,n:b.dataset.n};ptSub='prof';render();$('#scroll').scrollTop=0},
+  ptclient:b=>{ptC={id:b.dataset.id,n:b.dataset.n,e:b.dataset.e||''};ptSub='prof';render();$('#scroll').scrollTop=0},
   ptai:async()=>{if(!ptC)return;AICTX.clients=AICTX.clients||(PTL||[]);tab='ai';await aiSelectClient(ptC.id,ptC.n);$('#scroll').scrollTop=0},
   ptsub:b=>{ptSub=b.dataset.v;render()},
   ptnew:b=>{ptEdit=blankProg(b.dataset.v);render();$('#scroll').scrollTop=0;if(ptEdit.kind==='diet')clientWeight(ptC.id).then(w=>{if(ptEdit&&w){ptEdit.cw=w;render()}})},
@@ -4001,6 +4002,23 @@ Object.assign(PACT,{
 
 /* ---------- sheet, toast ---------- */
 let sheetCb=null;
+
+/* E-post: byt själv eller som PT */
+const EMRX=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+Object.assign(PACT,{
+  myemail:()=>openSheet('Min e-post',`<div class="stack"><p class="mut sm" style="margin:0">Nuvarande: <b>${esc(ME.email||'')}</b>. Du loggar in med den nya adressen när du har bekräftat den. Program som PDF mailas också dit.</p><label class="pf"><span>Ny e-post</span><input id="nyem" type="email" inputmode="email" autocomplete="email"></label><p id="nyemerr" class="mut sm" style="margin:0;color:var(--bad,#d33)"></p><button class="btn pri big" data-act="myemailok">Byt e-post</button></div>`),
+  myemailok:async b=>{const v=($('#nyem').value||'').trim().toLowerCase(),er=$('#nyemerr');if(!EMRX.test(v)){er.textContent='Skriv en giltig e-postadress.';return}if(v===(ME.email||'').toLowerCase()){er.textContent='Det är redan din adress.';return}
+    b.disabled=true;const r=await sb.auth.updateUser({email:v},{emailRedirectTo:APPURL()});b.disabled=false;
+    if(r.error){er.textContent=/already|registered|exists/i.test(r.error.message)?'Adressen används redan av ett annat konto.':/rate|security purposes/i.test(r.error.message)?'För många försök. Vänta en stund och prova igen.':r.error.message;return}
+    $('#shB').innerHTML=`<div class="stack"><p style="margin:0">Klart! Vi har skickat en bekräftelselänk till <b>${esc(v)}</b>.</p><p class="mut sm" style="margin:0">Öppna mailet och tryck på länken. Kommer det även ett mail till din gamla adress, bekräfta det också. Tills dess loggar du in med den gamla adressen.</p><button class="btn big" data-act="shclose">Okej</button></div>`},
+  shclose:()=>closeSheet(),
+  cemail:()=>openSheet('Ändra e-post',`<div class="stack"><p class="mut sm" style="margin:0">Byter e-post för <b>${esc(ptC.n)}</b> direkt. Klienten loggar sedan in med den nya adressen (samma lösenord), och PDF-mail går dit.</p><label class="pf"><span>Ny e-post</span><input id="nyem" type="email" inputmode="email" autocomplete="off" value="${esc(ptC.e||'')}"></label><p id="nyemerr" class="mut sm" style="margin:0;color:var(--bad,#d33)"></p><button class="btn pri big" data-act="cemailok">Spara</button></div>`),
+  cemailok:async b=>{const v=($('#nyem').value||'').trim().toLowerCase(),er=$('#nyemerr');if(!EMRX.test(v)){er.textContent='Skriv en giltig e-postadress.';return}
+    b.disabled=true;b.textContent='Sparar…';const r=await sb.functions.invoke('andra-mail',{body:{user_id:ptC.id,email:v}});b.disabled=false;b.textContent='Spara';
+    if(r.error){let m='Kunde inte byta e-post.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){if(/not found|404/i.test(String(r.error.message)))m='Funktionen andra-mail är inte uppladdad i Supabase än.'}er.textContent=m;return}
+    ptC.e=v;closeSheet();toast('E-post ändrad till '+v);render()}
+});
+
 function openSheet(t,html){$('#shT').textContent=t;$('#shB').innerHTML=html;$('#sheet').hidden=false;mountHolos($('#shB'))}
 function closeSheet(){$('#sheet').hidden=true;sheetCb=null}
 function ask(t,text,ok,cb){openSheet(t,`<p>${esc(text)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Avbryt</button><button class="btn pri" data-act="ok">${esc(ok)}</button></div>`);sheetCb=cb}
