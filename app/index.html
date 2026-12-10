@@ -2533,7 +2533,7 @@ function tForm(s,type){
 function drPicker(cb){openSheet('Välj övning',`<input id="tq" type="search" placeholder="Sök" aria-label="Sök övning"><div id="tql" style="margin-top:8px"></div>`);tPick=cb;fillTq('')}
 function fillTq(q){q=norm(q);$('#tql').innerHTML=allDr().filter(d=>!q||norm(d.n).includes(q)||norm(d.cat).includes(q)).map(d=>`<button class="pick" data-act="tqpick" data-id="${esc(d.id)}"><span class="lrow">${d.img?`<img class="th" src="${d.img}" alt="" loading="lazy">`:d.d?`<span class="th dth">${diag(d.d)}</span>`:'<span class="th ph">'+esc(d.n[0])+'</span>'}${esc(d.n)}</span><span>${esc(d.tag)}</span></button>`).join('')}
 const curS=()=>T().sessions.find(x=>x.id===tOpen);
-function teamToday(){const t=S.team;if(!t||!t.sessions)return '';const k=isoDay(Date.now()),k2=isoDay(Date.now()+864e5);const s=t.sessions.filter(x=>x.date===k||x.date===k2).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];if(!s)return '';
+function teamToday(){if(!tabsFor().includes('lag'))return '';const t=S.team;if(!t||!t.sessions)return '';const k=isoDay(Date.now()),k2=isoDay(Date.now()+864e5);const s=t.sessions.filter(x=>x.date===k||x.date===k2).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];if(!s)return '';
   return `<button class="card tcard" data-act="topen2" data-id="${esc(s.id)}"><span class="lbl">${esc(t.name)} · ${s.date===k?'idag':'imorgon'} ${esc(s.time)}</span><strong>${esc(s.title)}${s.place?' · '+esc(s.place):''}</strong><span class="mut sm">${s.blocks.reduce((a,b)=>a+b.dr.length,0)} stafetter och övningar planerade</span></button>`}
 const TACT={
   tsub:b=>{tSub=b.dataset.v;tOpen=tSub==='plan'?tOpen:null;if(tSub!=='plan')tOpen=null;tab='lag';render();$('#scroll').scrollTop=0},
@@ -2719,7 +2719,7 @@ const TITLES={ai:'PT-assistent',chat:'Chatt',kost:'Kost',pt:'Klienter',idag:'Ida
 const VIEWS={ai:aiView,chat:chatView,kost:kostView,pt:ptView,idag:idagView,schema:schemaView,stat:statView,hist:histView,ovn:ovnView,lag:teamView};
 const ALLTABS=['idag','schema','kost','stat','hist','ovn','lag'];
 function tabsFor(){const r=(PROF&&PROF.role)||'client';if(r==='admin')return ALLTABS;if(r==='leader')return ['lag'];
-  const t=['idag','schema','kost','stat','hist','ovn'];if(TID)t.push('lag');return t}
+  return ['idag','schema','kost','stat','hist','ovn']}
 function applyTabs(){const al=tabsFor(),nav=document.querySelector('.tabs');if(!nav)return;let n=0;
   nav.querySelectorAll('[data-t]').forEach(b=>{const on=al.includes(b.dataset.t);b.hidden=!on;if(on)n++});
   nav.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;nav.hidden=n<=1;document.body.classList.toggle('notabs',n<=1)}
@@ -3830,7 +3830,7 @@ function tcDrillHtml(m){const d=CHATDR['tm_'+m.id];if(!d)return '';
 function tchatView(){return `<p class="mut sm" style="margin:6px 0 8px">Bara tränarna i ${esc(T().name)} ser chatten.</p><div id="tcbox">${TC.tid===TID&&TC.msgs.length?tcHtml():'<p class="mut">Laddar…</p>'}</div>`}
 function tcAfter(){tcBadge();if(tab!=='lag'||!TID){tcStop();return}if(tSub==='chatt'){const l=$('#tclist');if(l)l.scrollTop=l.scrollHeight;tcLoad();tcSub();if(!TC.t)TC.t=setInterval(()=>{if(!document.hidden&&$('#tcbox'))tcLoad(true);else if(!$('#tcbox'))tcStop()},TC.ch?20000:6000)}else{tcStop();tcCount()}}
 function tcStop(){if(TC.t)clearInterval(TC.t);TC.t=null;tcUnsub()}
-async function tcCount(){if(!sb||!TID||TC.err)return;const since=tcSeen()[TID]||'1970-01-01';const r=await sb.from('team_messages').select('id',{count:'exact',head:true}).eq('team_id',TID).neq('sender',ME.id).gt('created_at',since);if(r.error)return;const n=r.count||0;if(n!==TC.unread){TC.unread=n;tcBadge();const b=document.querySelector('[data-act=tsub][data-v=chatt]');if(b)b.innerHTML='Chatt'+(n?` <span class="chn">${n}</span>`:'')}}
+async function tcCount(){if(!sb||!TID||TC.err||!tabsFor().includes('lag'))return;const since=tcSeen()[TID]||'1970-01-01';const r=await sb.from('team_messages').select('id',{count:'exact',head:true}).eq('team_id',TID).neq('sender',ME.id).gt('created_at',since);if(r.error)return;const n=r.count||0;if(n!==TC.unread){TC.unread=n;tcBadge();const b=document.querySelector('[data-act=tsub][data-v=chatt]');if(b)b.innerHTML='Chatt'+(n?` <span class="chn">${n}</span>`:'')}}
 async function tcPost(row){if(!sb||!TID)return false;if(TC.reply&&TC.v3)row=Object.assign({reply_to:TC.reply},row);const r=await sb.from('team_messages').insert(Object.assign({team_id:TID,sender_name:dispName()},row));if(!r.error){TC.reply=null}if(r.error){toast(TC.err||/team_messages/.test(r.error.message||'')?'Kör databaskod del 6 först':'Kunde inte skicka');return false}if(tSub!=='chatt'){tSub='chatt';render()}else tcLoad();return true}
 const drillOut=d=>({n:d.n,cat:d.cat||d.tag||'Egen',min:d.min||'',lvl:d.lvl||'',pl:d.kind==='fb'?d.pl:'',st:(d.st||[]).slice(0,30),cp:(d.cp||[]).slice(0,10),eq:(d.eq||[]).slice(0,15),d:d.d||'',steps:Array.isArray(d.steps)&&d.steps.length>1?d.steps.slice(0,8).map(x=>({d:String(x.d||''),t:String(x.t||'').slice(0,200)})):undefined,img:d.img&&/^img\//.test(d.img)?d.img:'',src:d.id&&!/^tm_|^cd/.test(d.id)?d.id:''});
 /* ritverktyg */
