@@ -2692,7 +2692,7 @@ function tForm(s,type){
   return `<div class="stack"><label class="pf"><span>Rubrik</span><input id="tf-title" value="${esc(d.title)}"></label>${d.type==='match'?`<label class="pf"><span>Motståndare</span><input id="tf-opp" value="${esc(d.opp||'')}"></label>`:''}<label class="pf"><span>Datum</span><input id="tf-date" type="date" value="${d.date}"></label><label class="pf"><span>Starttid</span><input id="tf-time" type="time" value="${esc(d.time)}"></label><label class="pf"><span>Plats</span><input id="tf-place" value="${esc(d.place||'')}" placeholder="T.ex. Gymnastiksal"></label>${s?'':`<label class="pf"><span>Upprepa varje vecka</span><select id="tf-rep">${[1,2,4,6,8,10,12,16,20].map(n=>`<option value="${n}">${n===1?'Bara en gång':n+' veckor'}</option>`).join('')}</select></label>`}<button class="btn pri big" data-act="tsave" data-type="${d.type}"${s?' data-edit="1"':''}>${s?'Spara ändringar':'Lägg till'}</button></div>`;
 }
 function drPicker(cb){openSheet('Välj övning',`<input id="tq" type="search" placeholder="Sök" aria-label="Sök övning"><div id="tql" style="margin-top:8px"></div>`);tPick=cb;fillTq('')}
-function fillTq(q){q=norm(q);$('#tql').innerHTML=allDr().filter(d=>!q||norm(d.n).includes(q)||norm(d.cat).includes(q)).map(d=>`<button class="pick" data-act="tqpick" data-id="${esc(d.id)}"><span class="lrow">${d.img?`<img class="th" src="${d.img}" alt="" loading="lazy">`:d.d?`<span class="th dth">${diag(d.d)}</span>`:'<span class="th ph">'+esc(d.n[0])+'</span>'}${esc(d.n)}</span><span>${esc(d.tag)}</span></button>`).join('')}
+function fillTq(q0){const Q=sQuery(q0,SYN_FB),SC={};const q=norm(q0);$('#tql').innerHTML=allDr().filter(d=>{if(!Q.length)return true;SC[d.id]=sScore(Q,d.n,[d.cat,d.tag,(d.st||[]).join(' ')].join(' '));return SC[d.id]>0}).sort((a,b)=>(SC[b.id]||0)-(SC[a.id]||0)).slice(0,Q.length?60:600).map(d=>`<button class="pick" data-act="tqpick" data-id="${esc(d.id)}"><span class="lrow">${d.img?`<img class="th" src="${d.img}" alt="" loading="lazy">`:d.d?`<span class="th dth">${diag(d.d)}</span>`:'<span class="th ph">'+esc(d.n[0])+'</span>'}${esc(d.n)}</span><span>${esc(d.tag)}</span></button>`).join('')}
 const curS=()=>T().sessions.find(x=>x.id===tOpen);
 function teamToday(){if(!tabsFor().includes('lag'))return '';const t=S.team;if(!t||!t.sessions)return '';const k=isoDay(Date.now()),k2=isoDay(Date.now()+864e5);const s=t.sessions.filter(x=>x.date===k||x.date===k2).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];if(!s)return '';
   return `<button class="card tcard" data-act="topen2" data-id="${esc(s.id)}"><span class="lbl">${esc(t.name)} · ${s.date===k?'idag':'imorgon'} ${esc(s.time)}</span><strong>${esc(s.title)}${s.place?' · '+esc(s.place):''}</strong><span class="mut sm">${s.blocks.reduce((a,b)=>a+b.dr.length,0)} stafetter och övningar planerade</span></button>`}
@@ -3917,8 +3917,15 @@ function altsFor(id){const e=EX(id),pat=MPAT[id],inj=norm((S.myprof&&S.myprof.in
   const cnt={};H.forEach(s=>s.items.forEach(it=>cnt[it.ex]=(cnt[it.ex]||0)+1));
   return L.map(x=>({x,risk:av.has(x.id),c:cnt[x.id]||0})).sort((a,b)=>a.risk-b.risk||b.c-a.c||(a.x.t===e.t?0:1)-(b.x.t===e.t?0:1)||a.x.n.localeCompare(b.x.n,'sv')).slice(0,24)}
 let swapCb=null;
-function swapSheet(id,cb){swapCb=cb;const pat=MPAT[id],L=altsFor(id);
-  openSheet('Byt '+EX(id).n,`<p class="mut" style="margin:0 0 10px">${pat?`Övningar med samma rörelse (${PATN[pat]}).`:'Övningar för samma muskelgrupp.'} De du kört mest står först.</p>${L.map(({x,risk,c})=>`<button class="pick" data-act="swpick" data-id="${x.id}"><span class="lrow">${thumb(x)}<span><strong>${esc(x.n)}</strong><br><span class="mut sm">${eqOf(x.id)}${c?` · kört ${c} ggr`:''}${risk?' · kan belasta det du skrivit i din profil':''}</span></span></span></button>`).join('')||'<p class="mut">Inga alternativ hittades.</p>'}`);setTimeout(()=>drawThumbs($('#sheet')),30)}
+let SWID=null;
+function swapSheet(id,cb){swapCb=cb;SWID=id;openSheet('Byt '+EX(id).n,`<input id="swq" type="search" placeholder="Sök bland alla ${allEx().length} övningar" aria-label="Sök övning" autocomplete="off"><div id="swl" style="margin-top:10px">${swapList(id,'')}</div>`);setTimeout(()=>drawThumbs($('#sheet')),30)}
+function swapList(id,q){const pat=MPAT[id];if(q&&q.trim())return exSearchList(q,'swpick',id);const L=altsFor(id);
+  return `<p class="mut" style="margin:0 0 10px">${pat?`Förslag med samma rörelse (${PATN[pat]}).`:'Förslag för samma muskelgrupp.'} De du kört mest står först. Sök ovan för att hitta vilken övning som helst.</p>${L.map(({x,risk,c})=>`<button class="pick" data-act="swpick" data-id="${x.id}"><span class="lrow">${thumb(x)}<span><strong>${esc(x.n)}</strong><br><span class="mut sm">${eqOf(x.id)}${c?` · kört ${c} ggr`:''}${risk?' · kan belasta det du skrivit i din profil':''}</span></span></span></button>`).join('')||'<p class="mut">Inga alternativ hittades.</p>'}`}
+function exSearchList(q,act,skip){const Q=sQuery(q,SYN_GYM),SC={};const xtra=e=>e.g+' '+((HOLO[e.id]||{}).mus||[]).join(' ')+' '+exEqOf(e);
+  const l=allEx().filter(e=>{if(e.id===skip)return false;const v=sScore(Q,e.n,xtra(e));SC[e.id]=v;return v>0}).sort((a,b)=>SC[b.id]-SC[a.id]||(BAS.has(b.id)?1:0)-(BAS.has(a.id)?1:0)||a.n.length-b.n.length);
+  if(!l.length){const dm=sDid(q,allEx().map(e=>e.n));return `<p class="empty">Ingen övning matchar.</p>${dm.length?`<p class="mut sm" style="text-align:center">Menade du ${dm.map(n=>`<button class="btn txt dmb" data-act="pqsugg" data-v="${esc(n)}">${esc(n)}</button>`).join(' ')}</p>`:''}`}
+  const at=act==='pick'?'data-ex':'data-id';
+  return `<p class="mut sm" style="margin:0 0 6px">${l.length} träffar${l.length>50?', visar de 50 bästa':''}</p>`+l.slice(0,50).map(e=>`<button class="pick" data-act="${act}" ${at}="${esc(e.id)}"><span class="lrow">${thumb(e)}<span><strong>${sMark(e.n,Q)}</strong>${BAS.has(e.id)?'<span class="basb">BAS</span>':''}<br><span class="mut sm">${esc(((HOLO[e.id]||{}).mus||[]).slice(0,3).join(' · ')||e.g)}${exEqOf(e)?' · '+esc(exEqOf(e)):''}</span></span></span></button>`).join('')}
 /* volym per muskelgrupp */
 const SEC={hpush:{Armar:.5,Axlar:.5},vpush:{Armar:.5},hpull:{Armar:.5,Axlar:.3},vpull:{Armar:.5},knee:{Bål:.3},hinge:{Ben:0,Bål:.3},lunge:{Bål:.2}};
 const VGROUPS=['Ben','Bröst','Rygg','Axlar','Armar','Bål'];
@@ -3967,7 +3974,7 @@ function shopList(p){const d=p.data||{},days=d.week&&d.week.length?d.week:Array(
 function shopHtml(p){const {by,amt}=shopList(p);return `<p class="mut sm" style="margin:0 0 10px">För en vecka enligt planen. Kött och fisk i rå vikt, ris, pasta och potatis i tillagad vikt, så köp ungefär hälften så mycket torrvara.</p>${Object.entries(by).map(([c,L])=>`<h3 style="margin:12px 0 4px">${esc(c)}</h3>${L.map(([x,g])=>`<label class="shop"><input type="checkbox"> <span>${esc(x.n.replace(/ \(.*\)/,''))}</span><b>${amt(x,g)}</b></label>`).join('')}`).join('')}<button class="btn pri big" style="margin-top:14px" data-act="shopshare" data-p="${esc(p.id)}">Dela eller kopiera listan</button>`}
 function weekPicker(p){if(!(p.data&&p.data.week))return '';const cur=dietDay??wd(new Date());return `<div class="seg wk7" role="tablist">${DSHORT.map((n,i)=>`<button class="${i===cur?'on':''}" data-act="dday" data-p="${esc(p.id)}" data-v="${i}" aria-pressed="${i===cur}">${n}</button>`).join('')}</div>`}
 Object.assign(PACT,{
-  swpick:b=>{const cb=swapCb;closeSheet();cb&&cb(b.dataset.id)},
+  swpick:b=>{const cb=swapCb;closeSheet();cb&&cb(b.dataset.id)},pqsugg:b=>{const i=$('#swq')||$('#pq');if(!i)return;i.value=b.dataset.v;i.dispatchEvent(new Event('input',{bubbles:true}))},
   swact:b=>{const i=+b.dataset.i,it=S.active.items[i];swapSheet(it.ex,id=>{const n=it.sets.length,ni=newItem(id);ni.sets=ni.sets.slice(0,n);while(ni.sets.length<n)ni.sets.push(Object.assign({},ni.sets[ni.sets.length-1]||{a:'',b:''},{done:false}));ni.ln=it.ln;S.active.items[i]=ni;save();render()})},
   swplan:b=>{const d=+b.dataset.d,j=+b.dataset.j;swapSheet(S.plan[d][j],id=>{S.plan[d][j]=id;save();render()})},
   swpt:b=>{const i=+b.dataset.i,j=+b.dataset.j,it=ptEdit.data.days[i].items[j];swapSheet(it.ex,id=>{it.ex=id;if(EX(id).t!=='w')it.kg='';render()})},
@@ -4054,7 +4061,7 @@ Object.assign(PACT,{
   edsend:async()=>{const d=edDrill();if(!d.n){toast('Ge övningen ett namn');return}if(!ED.steps.some(s=>s.items.length)){toast('Rita något på planen först');return}const note=ED.note.trim()||(ED.from?`Jag ritade om ${ED.from}`:'');closeSheet();const ok=await tcPost({text:note||null,drill:drillOut(d)});if(ok)ED=null},
   edbank:()=>{const d=edDrill();if(!d.n){toast('Ge övningen ett namn');return}if(!S.team)return;d.id='cd'+Date.now().toString(36);S.team.drills=S.team.drills||[];S.team.drills.push(d);save();closeSheet();ED=null;toast(`${d.n} är sparad under Övningar → Egna`)}
 });
-function tcPickList(q){q=norm(q||'');const l=allDr().filter(d=>!q||norm(d.n+' '+(d.cat||'')).includes(q)).slice(0,60);return l.map(d=>`<button class="arow" data-act="tcpickd" data-id="${esc(d.id)}"><span><strong>${esc(d.n)}</strong><small>${esc(d.cat||d.tag||'')}${d.min?` · ${d.min} min`:''}${(S.team&&(S.team.drills||[]).some(x=>x.id===d.id))?' · lagets egen':''}</small></span><span class="chev">›</span></button>`).join('')||'<p class="mut">Ingen övning matchar.</p>'}
+function tcPickList(q){const Q=sQuery(q||'',SYN_FB),SC={};const l=allDr().filter(d=>{if(!Q.length)return true;SC[d.id]=sScore(Q,d.n,[d.cat,d.tag,(d.st||[]).join(' ')].join(' '));return SC[d.id]>0}).sort((a,b)=>(SC[b.id]||0)-(SC[a.id]||0)).slice(0,60);return l.map(d=>`<button class="arow" data-act="tcpickd" data-id="${esc(d.id)}"><span><strong>${esc(d.n)}</strong><small>${esc(d.cat||d.tag||'')}${d.min?` · ${d.min} min`:''}${(S.team&&(S.team.drills||[]).some(x=>x.id===d.id))?' · lagets egen':''}</small></span><span class="chev">›</span></button>`).join('')||'<p class="mut">Ingen övning matchar.</p>'}
 document.addEventListener('input',e=>{if(e.target.id==='tcq'){const l=$('#tcpl');if(l)l.innerHTML=tcPickList(e.target.value)}if(e.target.id==='tctxt'){const t=e.target;t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight)+'px'}});
 document.addEventListener('keydown',e=>{if(e.target.id==='tctxt'&&e.key==='Enter'&&!e.shiftKey&&!/iPhone|iPad|Android/i.test(navigator.userAgent)){e.preventDefault();PACT.tcsend()}});
 
@@ -4444,8 +4451,8 @@ Object.assign(PACT,{
 function openSheet(t,html){$('#shT').textContent=t;$('#shB').innerHTML=html;$('#sheet').hidden=false;mountHolos($('#shB'))}
 function closeSheet(){$('#sheet').hidden=true;sheetCb=null}
 function ask(t,text,ok,cb){openSheet(t,`<p>${esc(text)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Avbryt</button><button class="btn pri" data-act="ok">${esc(ok)}</button></div>`);sheetCb=cb}
-function picker(cb){openSheet('Välj övning',`<input id="pq" type="search" placeholder="Sök" aria-label="Sök övning"><div id="pl" style="margin-top:8px"></div>`);sheetCb=cb;fillPick('')}
-function fillPick(q){q=q.toLowerCase();$('#pl').innerHTML=allEx().filter(e=>!q||e.n.toLowerCase().includes(q)).sort((a,b)=>a.g.localeCompare(b.g,'sv')||a.n.localeCompare(b.n,'sv')).map(e=>`<button class="pick" data-act="pick" data-ex="${esc(e.id)}"><span class="lrow">${thumb(e)}${esc(e.n)}</span><span>${esc(e.g)}</span></button>`).join('');drawThumbs($('#pl'))}
+function picker(cb){openSheet('Välj övning',`<input id="pq" type="search" placeholder="Sök, t.ex. knäböj, rumpa eller hantlar" aria-label="Sök övning" autocomplete="off"><div id="pl" style="margin-top:8px"></div>`);sheetCb=cb;fillPick('')}
+function fillPick(q){if(q&&q.trim()){$('#pl').innerHTML=exSearchList(q,'pick');drawThumbs($('#pl'));return}q=q.toLowerCase();$('#pl').innerHTML=allEx().filter(e=>!q||e.n.toLowerCase().includes(q)).sort((a,b)=>a.g.localeCompare(b.g,'sv')||a.n.localeCompare(b.n,'sv')).map(e=>`<button class="pick" data-act="pick" data-ex="${esc(e.id)}"><span class="lrow">${thumb(e)}${esc(e.n)}</span><span>${esc(e.g)}</span></button>`).join('');drawThumbs($('#pl'))}
 let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2600)}
 
 /* ---------- rest timer ---------- */
@@ -4554,6 +4561,7 @@ document.addEventListener('input',e=>{const t=e.target;
   else if(t.dataset.name!==undefined){S.names[+t.dataset.name]=t.value;save()}
   else if(t.id==='exq'){exQ=t.value;$('#exlist').innerHTML=exList();mountHolos()}
   else if(t.id==='pq')fillPick(t.value);
+  else if(t.id==='swq'){const l=$('#swl');if(l){l.innerHTML=swapList(SWID,t.value);drawThumbs(l)}}
   else if(t.id==='aq'){LG.q=t.value;fillLogList()}
   else if(t.id==='amin')LG.min=t.value;
   else if(t.id==='akm')LG.km=t.value});
