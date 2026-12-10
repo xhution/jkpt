@@ -39,9 +39,24 @@ Deno.serve(async (req) => {
     if (!prog) return json({ error: "Programmet hittades inte" }, 404);
     if (prog.client_id === u.user.id) return json({ error: "Du kan inte maila till dig själv här" }, 400);
 
-    const admin = createClient(url, service);
-    const { data: client } = await admin.from("profiles").select("email,name").eq("id", prog.client_id).maybeSingle();
-    if (!client?.email) return json({ error: "Klienten saknar e-postadress" }, 400);
+    // Hämta klientens namn och e-post. Först via tränarens egen klientlista, sedan med servernyckeln.
+    let client: { email?: string | null; name?: string | null } | null = null;
+    const fel: string[] = [];
+    const lista = await userDb.rpc("pt_clients");
+    if (lista.error) fel.push("pt_clients: " + lista.error.message);
+    else client = (lista.data || []).find((c: { id: string }) => c.id === prog.client_id) || null;
+    if (!client?.email) {
+      const admin = createClient(url, service);
+      const pr = await admin.from("profiles").select("email,name").eq("id", prog.client_id).maybeSingle();
+      if (pr.error) fel.push("profiles: " + pr.error.message);
+      if (pr.data?.email) client = pr.data;
+      else {
+        const au = await admin.auth.admin.getUserById(prog.client_id);
+        if (au.error) fel.push("auth: " + au.error.message);
+        if (au.data?.user?.email) client = { email: au.data.user.email, name: pr.data?.name || client?.name };
+      }
+    }
+    if (!client?.email) return json({ error: "Klienten saknar e-postadress", detail: fel.join(" | ") || "tom adress" }, 400);
 
     const isDiet = prog.kind === "diet";
     const first = (client.name || client.email.split("@")[0]).split(/[ ._-]/)[0];
