@@ -5250,7 +5250,7 @@ function start(d){
 }
 const ACT={
   ...TACT,
-  tab:b=>{const g0=TGROUPS.find(g=>g[0]===b.dataset.t);if(g0&&b.closest('.tabs')&&tab!==g0[0]&&tab!==g0[1]){const last=lsGet('jk.tg.'+g0[0],g0[0]);tab=tabsFor().includes(last)?last:g0[0]}else tab=b.dataset.t;{const g1=TGROUPS.find(g=>g[0]===tab||g[1]===tab);if(g1)lsSet('jk.tg.'+g1[0],tab)}try{localStorage.setItem('lyft.tab',tab)}catch(e){}render();$('#scroll').scrollTop=0},
+  tab:b=>{const g0=TGROUPS.find(g=>g[0]===b.dataset.t);tab=b.dataset.t;{const g1=TGROUPS.find(g=>g[0]===tab||g[1]===tab);if(g1)lsSet('jk.tg.'+g1[0],tab)}try{localStorage.setItem('lyft.tab',tab)}catch(e){}render();$('#scroll').scrollTop=0},
   start:b=>start(+b.dataset.d),
   tick:(b,i,j)=>{
     try{if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)actx=new AC()}actx&&actx.state==='suspended'&&actx.resume()}catch(e){}
