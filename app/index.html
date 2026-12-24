@@ -160,7 +160,7 @@ textarea{min-height:110px;font-size:14px}
 #vabar{position:fixed;left:0;right:0;top:0;z-index:60;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:#f2c200;color:#111;font:600 14px Barlow,sans-serif}
 #vabar label{flex:1;display:flex;align-items:center;gap:8px;min-width:0}#vabar select{width:auto;min-width:0;min-height:34px;padding:4px 8px;border:0;border-radius:10px;background:rgba(0,0,0,.14);color:#111;font:700 15px Barlow,sans-serif}#vabar button{border:0;border-radius:99px;padding:5px 10px;background:rgba(0,0,0,.12);color:#111;font:700 13px Barlow,sans-serif;cursor:pointer;min-height:32px}#vabar .vax{background:#111;color:#f2c200}
 body.vaon .top{padding-top:calc(env(safe-area-inset-top,0px) + 56px)}
-.vah{display:flex;flex-direction:column;padding:12px 0 6px}.vah small{color:var(--mut);font-size:13px}.varow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding-bottom:12px}.varow .btn{grid-column:span 2;padding:0 6px;width:100%}.varow .btn:nth-child(n+4){grid-column:span 3}
+.vah{display:flex;flex-direction:column;padding:12px 0 6px}.vah small{color:var(--mut);font-size:13px}.varow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-bottom:12px}.varow .btn{padding:0 6px;width:100%}
 .mchk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px;cursor:pointer}.mchk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
 .gear{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center}
 .wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}
@@ -2047,7 +2047,7 @@ function schRead(){const td=wd(new Date()),ws=weekStart(new Date()).getTime(),do
   <div class="row" style="margin-top:14px"><button class="btn" style="flex:1" data-act="schedit">Redigera schema</button><button class="btn" style="flex:1" data-act="pdfplan">Spara som PDF</button></div>`}
 /* Kalender: lagpass från alla lag man är med i */
 const CALT={tid:'',from:'',rows:[],busy:false};
-function calTeamSess(){const nm=id=>{const x=TEAMS.find(t=>t.id===id);return x?x.name:''};const out=CALT.rows.filter(r=>r.team_id!==TID).map(r=>Object.assign({},r.data,{date:r.data.date||r.date,_tid:r.team_id,_tn:nm(r.team_id)}));if(S.team&&TID)(S.team.sessions||[]).forEach(s=>out.push(Object.assign({},s,{_tid:TID,_tn:S.team.name||nm(TID)})));return out.filter(s=>s&&s.date)}
+function calTeamSess(){const nm=id=>{const x=TEAMS.find(t=>t.id===id);return x?x.name:''};const out=CALT.rows.filter(r=>r.team_id!==TID).map(r=>Object.assign({},r.data,{date:r.data.date||r.date,_tid:r.team_id,_tn:nm(r.team_id)}));if(S.team&&TID)(S.team.sessions||[]).forEach(s=>out.push(Object.assign({},s,{_tid:TID,_tn:S.team.name||nm(TID)})));return out.filter(s=>s&&s.date&&(!(PROF&&PROF._real)||spId(s._tid)===spId(TID)))}
 async function calTeamLoad(m){if(!sb||!ME||!TEAMS.length||CALT.busy)return;const ids=TEAMS.map(t=>t.id).join(','),from=isoDay(new Date(m.getFullYear(),m.getMonth()-1,1));if(CALT.tid===ids&&CALT.from<=from&&Date.now()-(CALT.at||0)<120000)return;CALT.busy=true;
   let r;try{r=realPl()?{data:(await Promise.all(TEAMS.filter(t=>t.id!==TID).map(async t=>{const q=await sb.rpc('player_team',{t:t.id});return q.data?plTeam(q.data).sessions.map(s=>({team_id:t.id,id:s.id,date:s.date,data:s})):[]}))).flat()}:await sb.from('team_sessions').select('team_id,id,date,data').in('team_id',TEAMS.map(t=>t.id)).gte('date',from).order('date').limit(1000)}catch(e){r={error:e}}CALT.busy=false;if(r.error){CALT.at=Date.now();CALT.tid=ids;CALT.from=from;return}
   CALT.rows=r.data||[];CALT.tid=ids;CALT.from=from;CALT.at=Date.now();if(tab==='hist')render()}
@@ -3494,7 +3494,7 @@ function teamView(){
   const t=T();
   if(TRO()&&!['hem','plan','bank','chatt'].includes(tSub))tSub='hem';
   const body=tSub==='chatt'?tchatView():tSub==='feed'?feedView():tSub==='bank'?bankView():tSub==='poang'?poangView():tSub==='spel'?spelView():tSub==='plan'?planView():hemView();
-  const TS=TEAMS.filter(x=>x.id===TID||spOf(x)===spOf(t)||!sportBar());
+  const TS=TEAMS.filter(x=>x.id===TID||spOf(x)===spOf(t));
   return `${sportBar()}${TS.length>1?`<select id="tsel" class="tsel" aria-label="Välj lag">${TS.map(x=>`<option value="${esc(x.id)}"${x.id===TID?' selected':''}>${esc(x.id===TID?t.name:x.name)}</option>`).join('')}</select>`:`<div class="tname">${esc(t.name)}</div>`}${seg()}${tSub==='chatt'?'':roBanner()}${body}`;
 }
 function sessRow(s,past){return `<button class="srow" data-act="topen" data-id="${esc(s.id)}"><span class="sd"><b>${dday(s.date).getDate()}</b>${dday(s.date).toLocaleDateString('sv-SE',{month:'short'})}</span><span class="si"><strong>${esc(s.title)}</strong><span class="mut sm">${cap(dday(s.date).toLocaleDateString('sv-SE',{weekday:'long'}))} ${esc(s.time)}${s.place?' · '+esc(s.place):''}</span></span>${past&&!fbFor(s)?'<span class="tagc nofb">Feedback saknas</span>':`<span class="tagc ${s.type==='match'?'m':''}">${s.type==='match'?(resOf(s)?esc(resOf(s)):tsLbl(s)):'Träning'}</span>`}</button>`}
@@ -3806,12 +3806,12 @@ let PT={progs:[],cmts:[]};
 /* visa appen som en annan roll (bara admin) */
 function vaApply(){if(!PROF)return;const real=PROF._real||PROF.role;let v='';try{v=sessionStorage.getItem('jk.viewas')||''}catch(e){}
   if(real!=='admin'||!v||!ROLE[v]||v==='admin'){if(PROF._real){PROF.role=PROF._real;delete PROF._real}vaBar();return}PROF._real=real;PROF.role=v;vaBar()}
-const VAS=[['client','Klient'],['coach','PT'],['leader','Tränare'],['ptleader','PT och tränare'],['youth','Ungdomsledare'],['player','Spelare'],['player:br','Brottare']];
-const vaCur=()=>PROF&&PROF._real?(PROF.role==='player'&&S.team&&S.team.sport==='br'?'player:br':PROF.role):'';
+const VAS=[['client','Klient'],['coach','PT'],['ptleader','PT och tränare'],['youth','Ungdomsledare'],['leader','Fotbollstränare'],['leader:br','Brottartränare'],['player','Fotbollsspelare'],['player:br','Brottare']];
+const vaCur=()=>PROF&&PROF._real?(/^(player|leader)$/.test(PROF.role)&&isW()?PROF.role+':br':PROF.role):'';
 document.addEventListener('change',e=>{if(e.target.id==='vasel')viewAs(e.target.value)});
 async function viewAs(rs){if(!PROF)return;const [r,sp]=String(rs||'').split(':');
-  if(r==='player'){const t=TEAMS.find(x=>spOf(x)===(sp==='br'?'br':'fb'));if(!t){toast(sp==='br'?'Skapa en brottningsgrupp först':'Du har inget fotbollslag än');vaBar();return}if(PROF.role==='player'&&t.id===TID&&tab==='lag')return;if(t.id!==TID)await teamSwitch(t.id)}
-  try{if(r)sessionStorage.setItem('jk.viewas',r);else sessionStorage.removeItem('jk.viewas')}catch(e){}vaApply();showWho();if(typeof closeSheet==='function')closeSheet();tab=r==='player'?'lag':'idag';tSub='hem';tOpen=null;LSP='';render();const sc=$('#scroll');if(sc)sc.scrollTop=0;toast(r?'Du ser nu appen som '+(VAS.find(x=>x[0]===rs)||[0,ROLE[r]])[1]:'Tillbaka i din vanliga vy')}
+  if(r==='player'||r==='leader'){const t=TEAMS.find(x=>spOf(x)===(sp==='br'?'br':'fb'));if(!t){toast(sp==='br'?'Skapa en brottningsgrupp först':'Du har inget fotbollslag än');vaBar();return}if(PROF._real&&PROF.role===r&&t.id===TID&&tab==='lag')return;if(t.id!==TID)await teamSwitch(t.id)}
+  try{if(r)sessionStorage.setItem('jk.viewas',r);else sessionStorage.removeItem('jk.viewas')}catch(e){}vaApply();showWho();if(typeof closeSheet==='function')closeSheet();tab=r==='player'||r==='leader'?'lag':'idag';tSub='hem';tOpen=null;LSP='';render();const sc=$('#scroll');if(sc)sc.scrollTop=0;toast(r?'Du ser nu appen som '+(VAS.find(x=>x[0]===rs)||[0,ROLE[r]])[1]:'Tillbaka i din vanliga vy')}
 function vaBar(){let b=document.getElementById('vabar');const on=PROF&&PROF._real;if(!on){if(b)b.remove();document.body.classList.remove('vaon');return}
   if(!b){b=document.createElement('div');b.id='vabar';b.setAttribute('role','status');document.body.appendChild(b)}
   b.innerHTML=`<label><span style="white-space:nowrap">👁 Visar som</span><select id="vasel" aria-label="Roll att visa">${VAS.map(([r,l])=>`<option value="${r}"${vaCur()===r?' selected':''}>${l}</option>`).join('')}</select></label><button class="vax" data-act="viewas" data-v="">Avsluta</button>`;document.body.classList.add('vaon')}
@@ -5693,7 +5693,7 @@ const fbaL=()=>WO(FBA,FBA_W),fbpL=()=>WO(FBP,FBP_W),fbnL=()=>WO(FBN,FBN_W),agesL
 const tsLbl=s=>s.type==='match'?((s._tid?spId(s._tid)==='br':isW())?'Tävling':'Match'):'Träning';
 let LSP='';/* vald sport när gruppen inte finns än */
 const curSp=()=>LSP||(S.team?spOf(S.team):'fb');
-function sportBar(){const adm=PROF&&PROF.role==='admin',has=new Set(TEAMS.map(spOf));if(!adm&&has.size<2)return '';
+function sportBar(){const adm=PROF&&PROF.role==='admin',has=new Set(TEAMS.map(spOf));if(PROF&&PROF._real)return '';if(!adm&&has.size<2)return '';
   return `<div class="seg sm2 spbar" role="tablist" aria-label="Sport">${[['fb','⚽ Fotboll'],['br','🤼 Brottning']].map(([k,l])=>`<button class="${curSp()===k?'on':''}" data-act="tsport" data-v="${k}" aria-pressed="${curSp()===k}">${l}</button>`).join('')}</div>`}
 async function teamSwitch(id){if(TID!==id){await flush();TID=id;S.teamId=id;S.team=null;lastTS={};lastTeam='';tOpen=null;TC.msgs=[];TC.unread=0;await teamPull(true);save()}LSP='';tCat='';tAge='';tQ='';tPl='f'}
 function wrStart(){const lead=isLead();
@@ -5760,7 +5760,7 @@ async function plPull(){const id=TID,[r,q]=await Promise.all([sb.rpc('player_tea
   if(!r.data){TID=null;S.team=null;S.teamId=null;await loadTeams();if(TEAMS[0]){TID=TEAMS[0].id;S.teamId=TID;return plPull()}lsSave();render();return}
   S.team=plTeam(r.data);S.team.mine=q.error?null:q.data;lastTeam='';lastTS={};lsSave();if(!busyUI()&&(tab==='lag'||tab==='hist'||tab==='idag'))render()}
 function plView(){const t=T(),today=isoDay(Date.now()),sub=tSub==='bank'?'bank':tSub==='mina'&&isW()?'mina':'plan';
-  const TS=TEAMS.filter(x=>x.id===TID||spOf(x)===spOf(t)||!sportBar());
+  const TS=TEAMS.filter(x=>x.id===TID||spOf(x)===spOf(t));
   const head=`${sportBar()}${TS.length>1?`<select id="tsel" class="tsel" aria-label="Välj lag">${TS.map(x=>`<option value="${esc(x.id)}"${x.id===TID?' selected':''}>${esc(x.id===TID?t.name:x.name)}</option>`).join('')}</select>`:`<div class="tname">${esc(t.name)}</div>`}<div class="seg plseg${isW()?' pl3':''}">${[['plan','Schema'],['bank','Övningar']].concat(isW()?[['mina','Mina matcher']]:[]).map(([k,l])=>`<button class="${sub===k?'on':''}" data-act="tsub" data-v="${k}" aria-pressed="${sub===k}">${l}</button>`).join('')}</div>`;
   if(sub==='mina')return head+plMine();
   if(sub==='bank')return head+bankView().replace(/<details class="card tipsd">[\s\S]*?<\/details>/,'').replace(/<details class="card" style="margin-top:14px">[\s\S]*$/,'');
