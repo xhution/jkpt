@@ -4,9 +4,9 @@
 -- Kräver att del 14, 15 och 16 är körda. Klistra in allt i Supabase → SQL Editor → Run. Kan köras flera gånger.
 
 alter table public.profiles drop constraint if exists profiles_role_check;
-alter table public.profiles add constraint profiles_role_check check (role in ('admin','coach','leader','youth','player','client'));
+alter table public.profiles add constraint profiles_role_check check (role in ('admin','coach','leader','youth','player','ptleader','client'));
 alter table public.invites drop constraint if exists invites_role_check;
-alter table public.invites add constraint invites_role_check check (role in ('admin','coach','leader','youth','player','client'));
+alter table public.invites add constraint invites_role_check check (role in ('admin','coach','leader','youth','player','ptleader','client'));
 
 -- Spelarna ligger i en egen tabell, så att inga regler för tränare någonsin gäller dem
 create table if not exists public.team_players (
@@ -117,7 +117,7 @@ language plpgsql security definer set search_path = public as $$
 declare old text;
 begin
   if not is_admin() then raise exception 'Bara admin kan ändra roller'; end if;
-  if new_role not in ('admin','coach','leader','youth','player','client') then raise exception 'Okänd roll'; end if;
+  if new_role not in ('admin','coach','leader','youth','player','ptleader','client') then raise exception 'Okänd roll'; end if;
   select role into old from profiles where id = uid;
   if new_role <> 'admin' and old = 'admin' and (select count(*) from profiles where role = 'admin') <= 1 then
     raise exception 'Det måste finnas minst en admin';

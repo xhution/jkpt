@@ -111,7 +111,7 @@ def authorize_request(authorization: str, profile: dict[str, str]) -> str:
     if client_id == user_id:
         profiles = _supabase_json(f"/rest/v1/profiles?select=role&id=eq.{user_id}", token)
         role = str(profiles[0].get("role", "")) if isinstance(profiles, list) and profiles and isinstance(profiles[0], dict) else ""
-        if role not in {"coach", "admin"}:
+        if role not in {"coach", "admin", "ptleader"}:
             raise PermissionError("Endast PT/admin kan skapa AI-upplägg för sig själv.")
     else:
         clients = _supabase_json("/rest/v1/rpc/pt_clients", token, "POST", {})

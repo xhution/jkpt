@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
       const P = ((ld.data || {}) as { prof?: Record<string, string> }).prof || {};
       const goals: Record<string, string> = { ner: "gå ner i vikt", muskler: "bygga muskler", styrka: "bli starkare", kondition: "bättre kondition", halsa: "må bättre" };
       const sumTxt = [P.age ? P.age + " år" : "", goals[P.goal] || "", P.days ? P.days + " pass/vecka" : ""].filter(Boolean).join(", ");
-      const subs = await sql`select s.endpoint, s.p256dh, s.auth from public.push_subs s join public.profiles p on p.id = s.user_id where p.role in ('admin','coach')`;
+      const subs = await sql`select s.endpoint, s.p256dh, s.auth from public.push_subs s join public.profiles p on p.id = s.user_id where p.role in ('admin','coach','ptleader')`;
       let sent = 0;
       for (const r of subs) {
         try { await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, JSON.stringify({ title: `📥 Ny intresseanmälan: ${ld.name}`, body: sumTxt || "Tryck för att läsa", url: "/app/?go=leads", go: "leads", tag: "lead-" + lid }), { TTL: 86400, urgency: "high" }); sent++; } catch (_) { /* */ }
