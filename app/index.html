@@ -1440,7 +1440,7 @@ function eqPts(e,J){
   if(e.k==='bar')return [v3(e.c,[0,e.r,-e.w]),v3(e.c,[0,-e.r,e.w])];if(e.k==='box')return [e.a,e.b];if(e.k==='quad')return e.p;if(e.k==='line'||e.k==='cable')return [e.a,e.b];if(e.k==='circ')return [v3(e.c,[e.r,e.r,0]),v3(e.c,[-e.r,-e.r,0])];
   if(e.k==='pull')return [v3(e.c,[0,0.05,-e.w]),[e.c[0],0,e.w]];if(e.k==='poly')return e.p;if(e.k==='ball')return [v3(e.c,[e.r,e.r,0]),v3(e.c,[-e.r,-e.r,0])];if(e.k==='ringP')return [v3(e.c,[e.r,e.r,0]),v3(e.c,[-e.r,-e.r,0])];if(e.k==='dip')return [[-0.4,0,-0.3],[0.45,1.3,0.3]];if(e.k==='tread')return [[-0.8,0,-0.35],[0.8,1.2,0.35]];return [e.c||[0,0,0]]}
 function holoFit(X){let x0=1e9,x1=-1e9,y0=0,y1=-1e9,r=0;const pts=[];
-  for(let i=0;i<10;i++){const K=kf(X,i/10),J=body(X,K);for(const B of J.two?[J,J.two]:[J]){pts.push(B.P,B.Sc,B.head,v3(B.head,[0,0.12,0]));for(const s of [-1,1])for(const k in B.S[s])pts.push(B.S[s][k])}holoEq(X,K,J).forEach(e=>eqPts(e,J).forEach(p=>pts.push(p)))}
+  for(let i=0;i<10;i++){const K=X.rig?{}:kf(X,i/10),J=X.rig?poseOf(X,i/10+.02):body(X,K);for(const B of J.two?[J,J.two]:[J]){pts.push(B.P,B.Sc,B.head,v3(B.head,[0,0.12,0]));for(const s of [-1,1])for(const k in B.S[s])pts.push(B.S[s][k])}holoEq(X,K,J).forEach(e=>eqPts(e,J).forEach(p=>pts.push(p)))}
   for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);y0=Math.min(y0,p[1])}const cx=(x0+x1)/2;for(const p of pts)r=Math.max(r,Math.hypot(p[0]-cx,p[2]));return {cx,y0,y1,r:Math.max(r,0.6)}}
 const HFIT={};
 function drawThumbs(root){(root||document).querySelectorAll('canvas.hth:not([data-d])').forEach(cv=>{const X=HOLO[cv.dataset.hx];if(!X)return;cv.dataset.d='1';const d=Math.min(2,window.devicePixelRatio||1),W=60,H=42;cv.width=W*d;cv.height=H*d;const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);
@@ -1448,7 +1448,7 @@ function drawThumbs(root){(root||document).querySelectorAll('canvas.hth:not([dat
 function mountHolos(root){
   drawThumbs(root);
   (root||document).querySelectorAll('.holo:not([data-m])').forEach(el=>{
-    el.dataset.m='1';const cv=el.querySelector('canvas'),X=HOLO[el.dataset.ex];const spinB=el.querySelector('[data-h=spin]');if(!X)return;const o={el,cv,ctx:cv.getContext('2d'),X,fit:HFIT[el.dataset.ex]||(HFIT[el.dataset.ex]=holoFit(X)),yaw:-0.55,t:0,play:true,speed:1,spin:true,drag:null,W:0,H:0};
+    el.dataset.m='1';const cv=el.querySelector('canvas'),X=HOLO[el.dataset.ex];const spinB=el.querySelector('[data-h=spin]');if(!X)return;const o={el,cv,ctx:cv.getContext('2d'),X,fit:HFIT[el.dataset.ex]||(HFIT[el.dataset.ex]=holoFit(X)),yaw:X.yaw??-0.55,t:0,play:true,speed:1,spin:!X.rig,drag:null,W:0,H:0};
     const ro=new ResizeObserver(()=>{const r=cv.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);o.W=r.width;o.H=r.height;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);o.ctx.setTransform(d,0,0,d,0,0)});ro.observe(cv);o.ro=ro;
     cv.addEventListener('pointerdown',e=>{o.drag={x:e.clientX,yaw:o.yaw};o.spin=false;spinB.classList.remove('on');try{cv.setPointerCapture(e.pointerId)}catch(_){}});
     cv.addEventListener('pointermove',e=>{if(o.drag)o.yaw=o.drag.yaw+(e.clientX-o.drag.x)*0.012});
@@ -1459,7 +1459,7 @@ function mountHolos(root){
       if(k==='slow'){o.speed=o.speed===1?0.4:1;b.classList.toggle('on',o.speed<1)}
       if(k==='spin'){o.spin=!o.spin;b.classList.toggle('on',o.spin)}});
     if(matchMedia('(prefers-reduced-motion: reduce)').matches){o.spin=false;spinB.classList.remove('on')}
-    HOLOS.push(o);
+    if(X.rig)spinB.classList.remove('on');HOLOS.push(o);
   });
   if(HOLOS.length&&!holoRAF)holoRAF=requestAnimationFrame(holoTick);
 }
@@ -1489,8 +1489,9 @@ const PCM=(()=>{let sd=11;const R=()=>{sd=(sd*16807)%2147483647;return (sd-1)/21
   const HP=[];for(let i=0;i<560;i++)HP.push(sph());L.push({ty:'head',P:HP});
   const NP=[];for(let i=0;i<70;i++){const th=R()*6.2832;NP.push([R(),Math.cos(th),Math.sin(th)])}L.push({ty:'neck',P:NP});
   return L})();
-function holoDraw(o){if(o.X.real&&BODY3D.draw(o))return;
-  const X=o.X,K=kf(X,o.t),J=body(X,K),c=o.ctx,W=o.W,H=o.H,F=o.fit;
+function holoDraw(o){if(!(o.X.real&&BODY3D.draw(o)))holoDraw0(o);RIG.over(o)}
+function holoDraw0(o){
+  const X=o.X,K=X.rig?{}:kf(X,o.t),J=X.rig?poseOf(X,o.t):body(X,K),c=o.ctx,W=o.W,H=o.H,F=o.fit;
   const RR=Math.max(0.75,Math.min(1.15,F.r*1.08)),k=o.k||1,T0=o.mini?2:48,B0=o.mini?2:8,Ha=H-T0-B0,Y0=F.y0-RR*0.36,S=Math.min(W/(2*RR*1.06),Ha/((F.y1-Y0)*1.08)),cy=(Y0+F.y1)/2,sy=T0+Ha/2;
   const pitch=-0.3,cp=Math.cos(pitch),sp=Math.sin(pitch),cyw=Math.cos(o.yaw),syw=Math.sin(o.yaw),D=4.2;
   const pr=p=>{const x=p[0]-F.cx,y=p[1]-cy,z=p[2];const x1=x*cyw-z*syw,z1=x*syw+z*cyw;const y2=y*cp-z1*sp,z2=y*sp+z1*cp;const f=D/(D+z2);return [W/2+x1*f*S,sy-y2*f*S,z2,f]};
@@ -1591,77 +1592,100 @@ function holoDraw(o){if(o.X.real&&BODY3D.draw(o))return;
       const Nk=PCM.find(p=>p.ty==='neck');for(let i=0;i<Nk.P.length;i+=dens){const q=Nk.P[i],cen=v3(J.neck,vs(hup,q[0]*0.09-0.02)),n=v3(vs(side,q[1]),vs(hf,q[2]));W3.push(v3(cen,vs(n,0.052)));N3.push(n);M.push(0)}
       partItem(W3,N3,M,pr(J.head)[2])}
   };
-  drawBody(J);if(J.two){OPP=!!X.two.opp;drawBody(J.two);OPP=false}
+  drawBody(J);if(J.two){OPP=X.rig||!!X.two.opp;drawBody(J.two);OPP=false}
   segs.sort((a,b)=>b.d-a.d).forEach(s=>{EQ=0;s.f()});
   EQ=0;c.shadowBlur=0;c.globalCompositeOperation='source-over';
 }
 
-/* ---------- brottningshologram: två figurer med fötter och händer på bestämda punkter ---------- */
-/* Rutor skrivs i mattans koordinater. fx/fy = fot, hx/hy/hz = hand, kx/ky = knäts riktning, ex/ey = armbågens. R och L kan anges var för sig. */
-const wK=(K,k,s,d)=>{const v=K[k+(s>0?'R':'L')];return v!==undefined?v:K[k]!==undefined?K[k]:d};
-const wBody=(f,o)=>Object.assign({cyc:true,anchor:'hip',f,
-  leg:(K,J,s)=>wK(K,'fx',s)===undefined?null:({t:[wK(K,'fx',s),wK(K,'fy',s,0.08),wK(K,'fz',s,0.15)*s],pole:[wK(K,'kx',s,1),wK(K,'ky',s,0.15),0.12*s]}),
-  hand:(K,J,s)=>wK(K,'hx',s)===undefined?null:({t:[wK(K,'hx',s),wK(K,'hy',s,0.8),wK(K,'hz',s,0.14)*s],pole:[wK(K,'ex',s,-0.4),wK(K,'ey',s,-1),0.5*s]})},o||{});
-/* motståndaren tittar åt andra hållet: spegla rutorna */
-const wFlip=f=>f.map(r=>{const o={};for(const k in r){const b=k.replace(/[RL]$/,'');o[k]=/^(px|fx|hx|kx|ex)$/.test(b)?-r[k]:/^(t|ft|th|sh|ua|fa)$/.test(b)?180-r[k]:b==='hd'?-r[k]:r[k]}return o});
-const wOpp=(f,o)=>wBody(wFlip(f),Object.assign({post:p=>[-p[0],p[1],-p[2]],opp:true},o||{}));
-const wMat=(a,b)=>()=>[{k:'quad',p:[[a,0.01,-0.55],[b,0.01,-0.55],[b,0.01,0.55],[a,0.01,0.55]],dim:true}];
-/* rulla runt den egna längdaxeln (rullning i parterr) */
-const wRoll=(cy)=>K=>{const a=(K.rot||0)*D2R,c=Math.cos(a),s=Math.sin(a);return p=>[p[0],cy+(p[1]-cy)*c-p[2]*s,(p[1]-cy)*s+p[2]*c]};
-const wA0={px:-0.55,py:0.73,t:52,hd:22,fxR:-0.28,fxL:-0.72,hx:-0.02,hy:0.78};
-const wB0={px:0.55,py:0.74,t:126,hd:-20,fxR:0.3,fxL:0.72,hx:0.05,hy:0.8,kx:-1,ex:0.4,ft:180};
-Object.assign(HOLO,{
-  w_stans:Object.assign(wBody([
-    {px:-0.1,py:0.73,t:55,hd:20,fxR:0.15,fxL:-0.28,hx:0.42,hy:0.78},{px:0.12,py:0.73,t:55,hd:20,fxR:0.4,fxL:-0.06,hx:0.64,hy:0.78},{px:0.12,py:0.56,t:50,hd:28,fxR:0.4,fxL:-0.06,hx:0.66,hy:0.58},{px:0.12,py:0.73,t:55,hd:20,fxR:0.4,fxL:-0.06,hx:0.64,hy:0.78},{px:-0.1,py:0.73,t:55,hd:20,fxR:0.15,fxL:-0.28,hx:0.42,hy:0.78}
-  ]),{n:'Stans och nivåsänkning',mus:['Ben','Bål','Balans'],hi:['thigh','glute','core'],eq:wMat(-0.9,1.1),tt:0.4}),
-  w_skott:Object.assign(wBody([
-    {px:-0.7,py:0.74,t:55,hd:20,fxR:-0.45,fxL:-0.9,hx:-0.2,hy:0.78},{px:-0.62,py:0.5,t:55,hd:20,fxR:-0.42,fxL:-0.9,hx:-0.1,hy:0.55},{px:0.02,py:0.48,t:62,hd:15,fxR:0.32,fxL:-0.72,fyL:0.06,hx:0.55,hy:0.5,kyL:-1,ftL:-60},{px:0.3,py:0.5,t:72,hd:8,fxR:0.28,fxL:-0.1,fyR:0.06,fyL:0.06,kyR:-0.6,kyL:-0.2,hx:0.78,hy:0.55},{px:0.45,py:0.74,t:55,hd:20,fxR:0.7,fxL:0.25,hx:0.95,hy:0.78}
-  ]),{n:'Inbrytning, skottsteg',mus:['Ben','Säte','Explosivitet'],hi:['thigh','glute','core'],eq:wMat(-1.2,1.3),tt:0.4}),
-  w_klinch:Object.assign(wBody([
-    Object.assign({},wA0,{px:-0.5,t:62,hd:8,hxR:0.32,hyR:1.18,hxL:0.12,hyL:0.92,ey:-0.6}),Object.assign({},wA0,{px:-0.34,t:60,hd:8,fxR:-0.06,fxL:-0.52,hxR:0.48,hyR:1.14,hxL:0.28,hyL:0.9,ey:-0.6}),Object.assign({},wA0,{px:-0.34,t:64,hd:8,fxR:-0.06,fxL:-0.52,hxR:0.4,hyR:1.0,hxL:0.24,hyL:0.8,ey:-0.6}),Object.assign({},wA0,{px:-0.6,t:62,hd:8,fxR:-0.34,fxL:-0.8,hxR:0.2,hyR:1.14,hxL:0.02,hyL:0.9,ey:-0.6})
-  ]),{n:'Handkamp och nackfäste',mus:['Grepp','Axlar','Bål'],hi:['fa','back','core'],eq:wMat(-1.2,1.2),tt:0.05,two:wOpp([
-    Object.assign({},wB0,{px:0.5,t:118,hd:-8,hxR:-0.3,hyR:1.16,hxL:-0.1,hyL:0.94,ey:-0.6}),Object.assign({},wB0,{px:0.66,t:120,hd:-8,fxR:0.42,fxL:0.86,hxR:-0.14,hyR:1.12,hxL:0.06,hyL:0.92,ey:-0.6}),Object.assign({},wB0,{px:0.66,py:0.62,t:134,hd:-14,fxR:0.42,fxL:0.86,hxR:-0.1,hyR:1.0,hxL:0.06,hyL:0.84,ey:-0.6}),Object.assign({},wB0,{px:0.4,t:118,hd:-8,fxR:0.16,fxL:0.62,hxR:-0.4,hyR:1.14,hxL:-0.2,hyL:0.92,ey:-0.6})])}),
-  w_neddrag:Object.assign(wBody([
-    Object.assign({},wA0,{px:-0.5,t:62,hd:8,hx:0.3,hy:1.18,ey:-0.6}),Object.assign({},wA0,{px:-0.72,py:0.6,t:55,hd:5,fxR:-0.48,fxL:-0.96,hx:0.02,hy:0.7}),Object.assign({},wA0,{px:-0.7,py:0.52,t:35,hd:15,fxR:-0.62,fxL:-1.1,hx:0.1,hy:0.5}),Object.assign({},wA0,{px:-0.7,py:0.52,t:33,hd:15,fxR:-0.62,fxL:-1.1,hx:0.12,hy:0.5})
-  ]),{n:'Neddrag',mus:['Rygg','Grepp','Bål'],hi:['back','fa','core'],eq:wMat(-1.4,1.4),tt:0.5,two:wOpp([
-    Object.assign({},wB0,{px:0.5,t:120,hd:-8,hx:-0.28,hy:1.1,ey:-0.6}),Object.assign({},wB0,{px:0.55,py:0.6,t:150,hd:-15,hx:-0.1,hy:0.45}),{px:0.6,py:0.5,t:172,hd:-6,fxR:0.98,fxL:0.98,fy:0.06,kx:-1,ky:-1,hx:0.08,hy:0.05,hz:0.2,ex:0.6,ey:0.2,ft:-10},{px:0.6,py:0.5,t:172,hd:-6,fxR:0.98,fxL:0.98,fy:0.06,kx:-1,ky:-1,hx:0.08,hy:0.05,hz:0.2,ex:0.6,ey:0.2,ft:-10}])}),
-  w_dubbel:Object.assign(wBody([
-    wA0,Object.assign({},wA0,{py:0.5,t:50,hd:28,hx:0.1,hy:0.6}),{px:-0.16,py:0.47,t:48,hd:25,fxR:0.14,fxL:-0.9,fyL:0.06,kyL:-1,ftL:-60,hx:0.62,hy:0.5,hz:0.2},{px:0.2,py:0.5,t:38,hd:25,fxR:0.42,fxL:-0.42,fyL:0.07,hx:0.95,hy:0.5,hz:0.18},{px:0.32,py:0.36,t:20,hd:30,fxR:0.0,fxL:-0.42,fy:0.06,ky:-1,ft:-60,hx:1.05,hy:0.2,hz:0.22},{px:0.32,py:0.36,t:20,hd:30,fxR:0.0,fxL:-0.42,fy:0.06,ky:-1,ft:-60,hx:1.05,hy:0.2,hz:0.22}
-  ]),{n:'Dubbelt benfäste',mus:['Ben','Säte','Rygg'],hi:['thigh','glute','back'],eq:wMat(-1.2,2.0),tt:0.4,two:wOpp([
-    wB0,wB0,Object.assign({},wB0,{px:0.58,py:0.72,t:120,hx:0.15,hy:0.95}),{px:0.92,py:0.52,t:65,hd:10,fxR:0.55,fxL:0.7,fy:0.2,kx:-1,ky:0.8,hx:0.65,hy:0.75,ft:150},{px:1.0,py:0.14,t:6,hd:22,fxR:0.55,fxL:0.62,fyR:0.12,fyL:0.12,kx:-0.3,ky:1,hx:1.05,hy:0.5,hz:0.3,ey:0.2,ft:150},{px:1.0,py:0.14,t:6,hd:22,fxR:0.55,fxL:0.62,fyR:0.12,fyL:0.12,kx:-0.3,ky:1,hx:1.05,hy:0.5,hz:0.3,ey:0.2,ft:150}])}),
-  w_enkel:Object.assign(wBody([
-    wA0,{px:-0.25,py:0.47,t:50,hd:22,fxR:0.05,fxL:-0.95,fyL:0.06,kyL:-1,ftL:-60,hx:0.38,hy:0.38,hz:0.05},{px:-0.42,py:0.72,t:66,hd:10,fxR:-0.2,fxL:-0.68,hx:0.12,hy:0.8,hz:0.05},{px:-0.2,py:0.72,t:64,hd:10,fxR:0.05,fxL:-0.46,hx:0.32,hy:0.84,hz:0.05},{px:-0.1,py:0.6,t:50,hd:18,fxR:0.12,fxL:-0.4,hx:0.42,hy:0.6,hz:0.05}
-  ]),{n:'Enkelt benfäste',mus:['Ben','Rygg','Grepp'],hi:['thigh','back','fa'],eq:wMat(-1.3,1.9),tt:0.4,two:wOpp([
-    wB0,Object.assign({},wB0,{hx:0.0,hy:0.85}),{px:0.55,py:0.8,t:108,hd:-10,fxR:0.05,fyR:0.7,fxL:0.62,kx:-1,ky:0.4,hx:0.0,hy:1.1,ft:180,fz:0.08},{px:0.75,py:0.8,t:98,hd:-5,fxR:0.26,fyR:0.74,fxL:0.85,kx:-1,ky:0.4,hx:0.25,hy:1.1,ft:180,fz:0.08},{px:0.98,py:0.16,t:35,hd:5,fxR:0.38,fyR:0.5,fxL:0.6,kx:-0.5,ky:1,hx:1.3,hy:0.08,hz:0.25,ex:0.4,ey:0.4,ft:150,fz:0.08}])}),
-  w_sprawl:Object.assign(wOpp([
-    wB0,Object.assign({},wB0,{px:0.6,py:0.6,t:140,hx:0.1,hy:0.65}),{px:0.78,py:0.4,t:162,hd:-22,fxR:1.5,fxL:1.6,fy:0.07,fz:0.28,kx:-0.2,ky:-1,hx:0.0,hy:0.42,hz:0.24,ft:-60},{px:0.74,py:0.34,t:160,hd:-22,fxR:1.5,fxL:1.58,fy:0.07,fz:0.28,kx:-0.2,ky:-1,hx:0.0,hy:0.36,hz:0.24,ft:-60},{px:0.62,py:0.6,t:135,hd:-15,fxR:0.62,fxL:1.0,hx:0.05,hy:0.6,kx:-1,ft:180}
-  ]),{n:'Sprawl',mus:['Höft','Bål','Ben'],hi:['glute','core','thigh'],eq:wMat(-1.3,1.9),tt:0.5,two:wBody([
-    wA0,Object.assign({},wA0,{py:0.5,t:45,hd:25,hx:0.12,hy:0.55}),{px:-0.32,py:0.44,t:14,hd:14,fxR:-0.42,fxL:-0.85,fy:0.06,ky:-1,ft:-60,hx:0.5,hy:0.24,hz:0.2},{px:-0.34,py:0.42,t:6,hd:0,fxR:-0.62,fxL:-0.88,fy:0.06,ky:-1,ft:-60,hx:0.42,hy:0.08,hz:0.22},Object.assign({},wA0,{px:-0.6,py:0.56,t:40,fxR:-0.35,fxL:-0.85,hy:0.6})])}),
-  w_brygga:Object.assign(wBody([
-    {px:0,py:0.13,t:180,hd:0,fxR:0.42,fxL:0.42,fy:0.07,kx:0,ky:1,hx:-0.4,hy:0.42,hz:0.12,ey:0.3},{px:0.02,py:0.55,t:216,hd:32,fxR:0.42,fxL:0.42,fy:0.07,kx:0.6,ky:1,hx:-0.3,hy:0.6,hz:0.12,ey:0.3},{px:-0.04,py:0.6,t:222,hd:42,fxR:0.42,fxL:0.42,fy:0.07,kx:0.6,ky:1,hx:-0.3,hy:0.62,hz:0.12,ey:0.3}
-  ]),{n:'Brygga',mus:['Säte','Rygg','Nacke'],hi:['glute','back','thigh'],eq:wMat(-1.1,0.9),tt:0.5}),
-  w_upp:Object.assign(wBody([
-    {px:-0.1,py:0.5,t:6,hd:12,fxR:-0.48,fxL:-0.48,fy:0.06,ky:-1,hx:0.42,hy:0.05,hz:0.2,ex:-0.3,ey:0.3,ft:-150},{px:-0.02,py:0.52,t:62,hd:5,fxR:0.38,fxL:-0.42,fyL:0.06,kyR:0.4,kyL:-1,ftL:-120,hx:0.16,hy:0.62,hz:0.06},{px:0.02,py:0.82,t:88,hd:0,fxR:0.24,fxL:-0.14,hx:0.2,hy:0.95,hz:0.06},{px:0.3,py:0.7,t:68,hd:10,fxR:0.62,fxL:0.1,hx:0.68,hy:0.85}
-  ]),{n:'Uppresning från parterr',mus:['Ben','Bål','Höft'],hi:['thigh','core','glute'],eq:wMat(-1.4,1.4),tt:0.27,two:wBody([
-    {px:-0.62,py:0.5,t:28,hd:5,fxR:-0.62,fxL:-1.05,fyL:0.06,kyR:0.5,kyL:-1,hx:0.05,hy:0.5,hz:0.16,ftL:-60},{px:-0.5,py:0.52,t:58,hd:5,fxR:-0.34,fxL:-0.9,fyL:0.06,kyL:-1,hx:0.12,hy:0.66,hz:0.1,ftL:-60},{px:-0.42,py:0.74,t:74,hd:5,fxR:-0.22,fxL:-0.68,hx:0.16,hy:0.95,hz:0.08},{px:-0.5,py:0.68,t:60,hd:10,fxR:-0.3,fxL:-0.78,hx:-0.02,hy:0.85}])}),
-  w_rulle:Object.assign(wBody([{rot:0},{rot:0},{rot:120},{rot:240},{rot:360},{rot:360}
-  ].map(r=>Object.assign({px:-0.36,py:0.42,t:0,hd:14,fxR:-1.1,fxL:-1.12,fy:0.34,fz:0.24,ky:-0.4,hx:0.12,hy:0.2,hz:0.08,ey:0,ft:180},r)),{postK:wRoll(0.3)}),{n:'Rullning i parterr',mus:['Rygg','Bål','Grepp'],hi:['back','core','fa'],eq:wMat(-1.3,1.3),two:wBody([
-    {rot:0},{rot:0},{rot:120},{rot:240},{rot:360},{rot:360}
-  ].map(r=>Object.assign({px:-0.1,py:0.18,t:2,hd:4,fxR:-0.92,fxL:-0.92,fy:0.12,ky:-1,hx:0.86,hy:0.14,hz:0.2,ey:0.2,ft:180},r)),{postK:wRoll(0.3)})}),
-  w_kast:Object.assign(wBody([
-    {px:-0.3,py:0.78,t:78,hd:5,fxR:-0.18,fxL:-0.5,hx:-0.02,hy:1.12},{px:0.0,py:0.62,t:58,hd:0,fxR:0.12,fxL:-0.12,hx:0.42,hy:0.98},{px:0.0,py:0.74,t:18,hd:-10,fxR:0.12,fxL:-0.12,hx:0.62,hy:0.62},{px:0.02,py:0.68,t:-6,hd:-10,fxR:0.14,fxL:-0.14,hx:0.68,hy:0.36},{px:0.02,py:0.62,t:16,hd:0,fxR:0.16,fxL:-0.18,hx:0.72,hy:0.4}
-  ]),{n:'Höftkast',mus:['Höft','Ben','Rygg'],hi:['glute','thigh','back'],eq:wMat(-1.2,2.0),tt:0.4,two:Object.assign(wBody([
-    {px:-0.72,py:0.8,t:80,th:-84,sh:-98,ua:-20,fa:10,hd:5,ft:0},{px:-0.42,py:0.82,t:62,thR:-100,thL:-108,sh:-112,ua:-10,fa:0,ft:-20},{px:-0.12,py:1.12,t:4,thR:-168,thL:-178,sh:-172,ua:-40,fa:-30,ft:-150},{px:0.62,py:0.92,t:-100,thR:-275,thL:-290,sh:-285,ua:-120,fa:-90,ft:-230},{px:1.02,py:0.14,t:-180,thR:-310,thL:-318,shR:-408,shL:-400,ua:-240,fa:-200,ft:-350,hd:-10}
-  ]),{leg:null,hand:null})}),
-  w_kull:Object.assign(wBody([
-    {px:-0.8,py:0.86,t:66,th:-58,sh:-108,ua:-40,fa:-20,ft:0,hd:10},{px:-0.62,py:0.45,t:-8,th:-20,sh:-150,ua:-62,fa:-40,ft:0,hd:-40},{px:-0.22,py:0.66,t:-104,th:-75,sh:-140,ua:5,fa:-22,ft:-60,hd:-62},{px:0.2,py:0.18,t:-184,th:-275,sh:-400,ua:-290,fa:-300,ft:-330,hd:-24},{px:0.5,py:0.24,t:-285,th:-325,sh:-476,ua:-345,fa:-350,ft:-360,hd:-12},{px:0.72,py:0.86,t:-294,th:-418,sh:-468,ua:-400,fa:-380,ft:-360,hd:10}
-  ]),{n:'Kullerbytta framåt',mus:['Bål','Balans','Koordination'],hi:['core','back','glute'],eq:wMat(-1.3,1.5),tt:0.35,leg:null,hand:null})
-});
+/* ---------- brottarrigg: hela kroppen i 3D, händer som greppar motståndaren, fötter som står still ----------
+   Varje brottare har en egen markruta G=[x,z,vridning]. Mått i rutan: framåt, upp, höger.
+   p höft · pi lutning (90 = magen ner, -90 = på rygg) · cu rundad rygg · ro rullning · hp huvudets lutning
+   fR/fL fot [f,u,h,tåvinkel] · hR/hL hand: [led hos motståndaren,f,u,h], ['o',f,u,h] från egna bröstet eller ['g',f,u,h] i rutan */
+const RIG=(()=>{
+  const D=Math.PI/180,mix=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u],cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const key=(o,prev)=>{const k=Object.assign({},prev||{G:[0,0,0],p:[0,.76,0],pi:38,cu:16,ro:0,ti:0,hp:-38,ya:0,tw:0},o),g=k.G,a=g[2]*D,W=v=>[g[0]+Math.cos(a)*v[0]-Math.sin(a)*v[2],v[1],g[1]+Math.sin(a)*v[0]+Math.cos(a)*v[2]];
+    k._p=W(k.p);k._y=g[2]+(k.ya||0);for(const s of ['R','L']){const f=k['f'+s]||[0,.08,s==='R'?.17:-.17,0];const w=W(f);k['_f'+s]=[w[0],w[1],w[2],f[3]||0,g[2]+(f[4]||0)];const h=k['h'+s]||['o',.4,-.16,s==='R'?.15:-.15];k['_h'+s]=h[0]==='g'?['w',...W(h.slice(1))]:h}return k};
+  /* mjuk kurva genom nycklarna: ingen stannar i onödan, och inget skjuter över */
+  const H=(T,V,t)=>{const n=T.length;if(t<=T[0])return V[0];if(t>=T[n-1])return V[n-1];let i=0;while(t>T[i+1])i++;const h=T[i+1]-T[i],u=(t-T[i])/h,d=j=>(V[j+1]-V[j])/(T[j+1]-T[j]),m=j=>{if(j<=0||j>=n-1)return 0;const a=d(j-1),b=d(j);return a*b<=0?0:2*a*b/(a+b)};
+    const u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*V[i]+(u3-2*u2+u)*h*m(i)+(-2*u3+3*u2)*V[i+1]+(u3-u2)*h*m(i+1)};
+  const comp=L=>{let pr=null;const T=[],K=[];for(const [t,o] of L){pr=key(o,pr);T.push(t);K.push(pr)}return {T,K}};
+  const J3=(j,n)=>{const m=/^(sh|el|hand|hip|knee|ankle|toe)([RL])$/.exec(n);return m?j.S[m[2]==='R'?1:-1][m[1]]:n==='back'?j.mid:j[n]};
+  const skel=(C,t)=>{const T=C.T,K=C.K,g=f=>H(T,K.map(f),t),P=[0,1,2].map(i=>g(k=>k._p[i])),y=g(k=>k._y)*D,pi=g(k=>k.pi)*D,cu=g(k=>k.cu)*D,ro=g(k=>k.ro)*D,ti=g(k=>k.ti||0)*D,tw=g(k=>k.tw||0)*D,hp=g(k=>k.hp)*D,ht=g(k=>k.ht||0)*D;
+    const F=[Math.cos(y),0,Math.sin(y)],R=[-Math.sin(y),0,Math.cos(y)],Y=[0,1,0];
+    const fr=(a,r)=>{let u=v3(vs(Y,Math.cos(a)),vs(F,Math.sin(a))),f=v3(vs(F,Math.cos(a)),vs(Y,-Math.sin(a))),s=R;u=v3(vs(u,Math.cos(ti)),vs(s,Math.sin(ti)));s=vn(cr(f,u));const c=Math.cos(r),q=Math.sin(r);return {u,f:v3(vs(f,c),vs(s,q)),s:v3(vs(s,c),vs(f,-q))}};
+    const A=fr(pi,ro),B=fr(pi+cu,ro+tw),mid=v3(P,vs(A.u,.22)),Sc=v3(mid,vs(B.u,.26)),neck=v3(Sc,vs(B.u,.045)),hd=v3(v3(vs(B.u,Math.cos(hp)*Math.cos(ht)),vs(B.f,Math.sin(hp))),vs(B.s,Math.sin(ht))),head=v3(neck,vs(vn(hd),.165));
+    const j={P,Sc,mid,neck,head,td:vn(vsub(Sc,P)),A,B,F,R,S:{}},ch=vsub(mid,vs(v3(P,Sc),.5));j.mb=ch;
+    for(const s of [-1,1]){const n=s>0?'R':'L',f=[0,1,2,3,4].map(i=>g(k=>k['_f'+n][i]));let i=0;while(i<T.length-2&&t>T[i+1])i++;const a=K[i]['_f'+n],b=K[i+1]?K[i+1]['_f'+n]:a,ds=Math.hypot(b[0]-a[0],b[2]-a[2]),u=Math.max(0,Math.min(1,(t-T[i])/((T[i+1]||T[i]+1)-T[i])));
+      if(ds>.08&&a[1]<.12&&b[1]<.12&&Math.max(a[3],b[3])<50)f[1]+=Math.sin(u*Math.PI)*Math.min(.09,ds*.22);
+      const hip=v3(P,vs(A.s,.105*s)),kp=g(k=>k['k'+n]?k['k'+n][0]:1),ko=g(k=>k['k'+n]?k['k'+n][1]:.2),ku=g(k=>k['k'+n]?k['k'+n][2]||0:-.12),pole=v3(v3(vs(A.f,kp),vs(A.s,ko*s)),vs(A.u,ku));
+      const [knee,ankle]=ik3(hip,[f[0],f[1],f[2]],HL.th,HL.sh,pole),fa=f[4]*D+.2*s,fd=[Math.cos(fa),0,Math.sin(fa)],an=f[3]*D,toe=v3(ankle,vs(v3(vs(fd,Math.cos(an)),vs(Y,-Math.sin(an))),HL.foot));
+      j.S[s]={hip,knee,ankle,toe,sh:v3(v3(Sc,vs(B.s,.185*s)),vs(B.u,-.005))}}
+    return j};
+  const rest=j=>{for(const s of [-1,1]){const S=j.S[s],[el,h]=ik3(S.sh,v3(v3(v3(j.Sc,vs(j.B.f,.34)),vs(j.B.u,.1)),vs(j.B.s,.15*s)),HL.ua,HL.fa,[0,-1,0]);S.el=el;S.hand=h}};
+  const hands=(C,t,j,o)=>{if(!j.S[1].el)rest(j);const T=C.T,K=C.K;let i=0;while(i<T.length-2&&t>T[i+1])i++;const u0=Math.max(0,Math.min(1,(t-T[i])/((T[i+1]||T[i]+1)-T[i]))),u=u0*u0*(3-2*u0);
+    for(const s of [-1,1]){const n=s>0?'R':'L',at=h=>{if(h[0]==='w')return [h[1],h[2],h[3]];if(h[0]==='o')return v3(v3(v3(j.Sc,vs(j.B.f,h[1])),vs(j.B.u,h[2])),vs(j.B.s,h[3]));const own=h[0][0]==='.',q=J3(own?j:o||j,own?h[0].slice(1):h[0]);return v3(v3(v3(q,vs(j.F,h[1])),[0,h[2],0]),vs(j.R,h[3]))};
+      const a=at(K[i]['_h'+n]),b=K[i+1]?at(K[i+1]['_h'+n]):a,S=j.S[s],e0=K[i]['e'+n],e1=K[i+1]&&K[i+1]['e'+n],df=[-.45,-.75,.55],e=mix(e0||df,e1||df,u),pole=v3(v3(vs(j.B.f,e[0]),vs(j.B.u,e[1])),vs(j.B.s,e[2]*s));
+      const [el,hand]=ik3(S.sh,mix(a,b,u),HL.ua,HL.fa,pole);S.el=el;S.hand=hand}};
+  const pose=(X,t)=>{const s=(((t%1)+1)%1)*X.dur,a=skel(X.ca||(X.ca=comp(X.A)),s);let b=null;if(X.B){b=skel(X.cb||(X.cb=comp(X.B)),s);rest(a);rest(b);hands(X.cb,s,b,a);hands(X.ca,s,a,b);hands(X.cb,s,b,a)}hands(X.ca,s,a,b);a.two=b;if(X.spin){const q=X.spin(s)*D,c=Math.cos(q),z=Math.sin(q),cy=.27,l=X.lift(s),ro=p=>[p[0],(p[1]*c-p[2]*z),(p[1]*z+p[2]*c)],m=p=>{const w=ro([p[0],p[1]-cy,p[2]]);return [w[0],w[1]+cy+l,w[2]]};for(const x of [a,b]){for(const k of ['P','Sc','mid','neck','head'])x[k]=m(x[k]);x.mb=ro(x.mb);for(const n of [-1,1])for(const k in x.S[n])x.S[n][k]=m(x.S[n][k])}const w=(1-c)/2;if(w>.01)for(const n of [-1,1]){const S=a.S[n],kd=vsub(S.knee,vs(v3(S.hip,S.ankle),.5)),tg=mix(S.ankle,[a.P[0]-.4,.08,a.P[2]+.2*n],w),t0=vsub(S.toe,S.ankle),r2=ik3(S.hip,tg,HL.th,HL.sh,mix(kd,[-.1,1,.1*n],Math.min(1,w*1.6)));S.knee=r2[0];S.ankle=r2[1];S.toe=v3(S.ankle,vs(vn(mix(t0,[-.15,0,0],w)),HL.foot))}}return a};
+  /* text för varje moment och en kort toning när rörelsen börjar om */
+  const over=o=>{const X=o.X;if(!X.rig||o.mini)return;const s=(((o.t%1)+1)%1)*X.dur,c=o.ctx,W=o.W,Hh=o.H,fa=Math.max(0,1-Math.min(s,X.dur-s)/.22);if(fa>0){c.fillStyle=`rgba(5,6,5,${fa})`;c.fillRect(0,0,W,Hh)}
+    let i=-1;(X.cap||[]).forEach((q,k)=>{if(s>=q[0])i=k});if(i<0)return;const tx=X.cap[i][1],n=(i+1)+'',fs=Math.max(14,Math.min(18,W/21));c.font=`700 ${fs}px Barlow,sans-serif`;c.textAlign='left';c.textBaseline='middle';
+    const mw=W-28-fs*2.6,wd=tx.split(' '),L=[''];wd.forEach(w=>{const z=L[L.length-1];if(z&&c.measureText(z+' '+w).width>mw)L.push(w);else L[L.length-1]=z?z+' '+w:w});const tw=Math.max(...L.map(x=>c.measureText(x).width)),bh=L.length*fs*1.25+fs*.8,bw=tw+fs*2.9,x=10,y=Hh-bh-10;
+    c.fillStyle='rgba(8,10,9,.82)';c.beginPath();if(c.roundRect)c.roundRect(x,y,bw,bh,12);else c.rect(x,y,bw,bh);c.fill();c.fillStyle='#b6f700';c.beginPath();c.arc(x+fs*1.15,y+bh/2,fs*.75,0,7);c.fill();c.fillStyle='#0a0a0a';c.textAlign='center';c.fillText(n,x+fs*1.15,y+bh/2+1);c.fillStyle='#fff';c.textAlign='left';L.forEach((q,k)=>c.fillText(q,x+fs*2.25,y+fs*.4+fs*1.25*(k+.5)+1))};
+  return {pose,over}})();
+const poseOf=(X,t)=>X.rig?RIG.pose(X,t):body(X,kf(X,t));
 
-Object.entries({w_stans:4.5,w_skott:4.5,w_klinch:4.2,w_neddrag:4.5,w_dubbel:5,w_enkel:5,w_sprawl:4.5,w_brygga:4.5,w_upp:4.5,w_rulle:4.5,w_kast:5,w_kull:3.6}).forEach(([k,d])=>{const X=HOLO[k];X.dur=d;
-  if(['w_skott','w_dubbel','w_enkel','w_rulle','w_kast','w_kull','w_upp','w_neddrag'].includes(k)){[X,X.two].forEach(B=>{if(!B)return;B.cut=true;B.f=[B.f[0]].concat(B.f,[B.f[B.f.length-1]])})}
-  if(X.two)X.two.opp=true});
-Object.entries({w_skott:.5,w_dubbel:.52,w_enkel:.6,w_upp:.5,w_rulle:.2,w_kast:.5,w_kull:.45,w_neddrag:.5}).forEach(([k,t])=>HOLO[k].tt=t);
+/* ---------- brottningens rörelser ---------- */
+(()=>{
+const F=0,T=80,I=165;/* tåvinkel: platt, på tå i knästående, vristen i mattan */
+const mv=(id,n,mus,dur,tt,yaw,cap,A,B)=>{HOLO['w_'+id]={n,mus,hi:[],rig:true,real:true,dur,tt:tt/dur,yaw,cap,A,B,f:[{}]}};
+const a0={G:[-.62,0,0],p:[0,.735,.04],pi:36,cu:18,hp:-42,fL:[.22,.08,-.16,F],fR:[-.2,.08,.2,F],hR:['o',.33,.12,.15],hL:['o',.38,.16,-.13]};
+const b0={G:[.62,0,180],p:[0,.74,.04],pi:36,cu:18,hp:-42,fL:[.2,.08,-.17,F],fR:[-.2,.08,.2,F],hR:['o',.33,.12,.15],hL:['o',.37,.15,-.14]};
+const back={pi:-88,cu:14,hp:22};
+mv('stans','Stans och nivåsänkning',['Ben','Bål','Balans'],6,.1,-0.45,[[0,'Stå lågt med böjda knän'],[1.2,'Små steg, korsa aldrig fötterna'],[3.2,'Sänk nivån med knäna'],[4.6,'Tillbaka upp i stans']],[
+ [0,{G:[0,0,0],p:[0,.735,.03],pi:34,cu:18,hp:-40,fL:[.24,.08,-.17,F],fR:[-.18,.08,.2,F],hR:['o',.33,.12,.15],hL:['o',.38,.16,-.13]}],[1.1,{}],[1.55,{p:[.12,.77,.03],fL:[.46,.08,-.17,F]}],[1.95,{p:[.22,.77,.03],fR:[.04,.08,.2,F]}],[2.35,{p:[.12,.77,.03],fR:[-.18,.08,.2,F]}],[2.8,{p:[0,.735,.03],fL:[.24,.08,-.17,F]}],[3.2,{}],[3.75,{p:[.03,.54,.03],pi:30,cu:16,hp:-32,hR:['o',.34,.08,.15],hL:['o',.38,.12,-.13]}],[4.4,{}],[5,{p:[0,.735,.03],pi:34,cu:18,hp:-40,hR:['o',.33,.12,.15],hL:['o',.38,.16,-.13]}],[6,{}]]);
+mv('skott','Skottsteg',['Ben','Säte','Explosivitet'],5,1.75,-0.35,[[0,'Utgå från stansen'],[.8,'Sänk nivån'],[1.35,'Kliv djupt, knät nuddar mattan'],[2.1,'Dra fram bakre foten'],[2.9,'Upp i stans igen']],[
+ [0,Object.assign({},a0,{G:[-.7,0,0]})],[.75,{}],[1.25,{p:[.06,.56,.04],pi:30,cu:14,hp:-32}],[1.7,{p:[.62,.5,.02],pi:26,cu:10,hp:-24,fL:[.92,.08,-.12,F],fR:[-.02,.12,.14,T],hR:['o',.42,.04,.14],hL:['o',.44,.06,-.12]}],[2.05,{p:[.72,.5,.02]}],[2.6,{p:[.98,.56,.02],fR:[1.02,.08,.24,F],pi:28}],[3.2,{p:[1.02,.77,.04],pi:36,cu:18,hp:-42,fL:[1.24,.08,-.16,F],fR:[.84,.08,.2,F],hR:['o',.33,.12,.15],hL:['o',.38,.16,-.13]}],[5,{}]]);
+mv('spr1','Sprawl',['Höft','Bål','Ben'],4.6,1.5,-0.4,[[0,'Rör dig i stans'],[.9,'Händerna i mattan, skjut bak benen'],[1.4,'Höften ner först'],[2.3,'Snabbt upp i stans igen']],[
+ [0,Object.assign({},a0,{G:[-.1,0,0]})],[.8,{}],[1.1,{p:[-.08,.55,0],pi:62,cu:8,hp:-45,hR:['g',.5,.07,.22],hL:['g',.5,.07,-.22]}],[1.5,{p:[-.12,.2,0],pi:62,cu:-22,hp:-20,fR:[-.92,.09,.32,T],fL:[-.92,.09,-.32,T]}],[2.1,{}],[2.5,{p:[-.1,.56,0],pi:64,cu:8,hp:-45,fL:[.05,.08,-.18,F],fR:[-.3,.08,.2,F]}],[2.95,{p:[0,.735,.04],pi:36,cu:18,hp:-42,fL:[.22,.08,-.16,F],fR:[-.2,.08,.2,F],hR:['o',.33,.12,.15],hL:['o',.38,.16,-.13]}],[4.6,{}]]);
+mv('dubbel','Dubbelt benfäste',['Ben','Säte','Rygg'],6.6,2.5,2.95,[[0,'Stans, leta avstånd'],[.8,'Sänk nivån'],[1.3,'Kliv in, axeln mot höften'],[2.1,'Händerna bakom knäna, driv framåt'],[3.1,'Följ med ner'],[4.1,'Håll kontrollen ovanpå']],[
+ [0,a0],[.75,{}],[1.2,{p:[.1,.56,.06],pi:30,cu:14,hp:-34}],[1.7,{p:[.56,.5,.12],pi:34,cu:12,hp:-34,ht:14,fL:[.86,.08,-.04,F],fR:[-.02,.12,.2,T],hR:['kneeL',.1,.03,-.02],hL:['kneeR',.1,.03,.02]}],[2.15,{p:[.68,.52,.12]}],[2.7,{p:[.95,.6,.1],pi:44,fR:[.9,.08,.34,F],fL:[.8,.08,-.1,F]}],[3.3,{p:[1.2,.46,.06],pi:58,cu:14,hp:-46,fL:[.82,.12,-.14,T],fR:[1.0,.08,.36,F]}],[3.9,{p:[1.22,.36,.02],pi:66,cu:14,hp:-50,ht:0,fL:[.78,.1,-.2,T],fR:[.78,.1,.24,T],hR:['hipL',.04,.02,.1],hL:['hipR',.04,.02,-.1]}],[4.6,{p:[1.42,.34,0],pi:74,cu:10,fL:[.96,.1,-.22,T],fR:[.96,.1,.26,T],hR:['shL',-.06,-.02,.14],hL:['shR',-.06,-.02,-.14]}],[6.6,{}]],[
+ [0,b0],[1.3,{}],[1.75,{p:[-.02,.8,.02],pi:26,cu:16,hR:['back',-.02,.12,.1],hL:['back',-.02,.12,-.12]}],[2.15,{p:[-.06,.82,.02],pi:16}],[2.7,{p:[-.34,.74,0],pi:-14,cu:10,hp:0,fL:[-.06,.16,-.18,-20],fR:[-.06,.16,.18,-20]}],[3.3,{p:[-.6,.34,0],pi:-54,cu:20,hp:24,fL:[-.02,.34,-.22,-30],fR:[-.02,.34,.22,-30],hR:['g',-.86,.2,.42],hL:['g',-.86,.2,-.42]}],[3.75,Object.assign({p:[-.66,.13,0],fL:[-.18,.12,-.26,-20],fR:[-.18,.12,.26,-20],hR:['g',-.98,.08,.5],hL:['g',-.98,.08,-.5]},back)],[4.6,{fL:[-.24,.08,-.28,0],fR:[-.24,.08,.28,0],hR:['shL',.02,.02,.04],hL:['shR',.02,.02,-.04]}],[6.6,{}]]);
+mv('enkel','Enkelt benfäste',['Ben','Rygg','Grepp'],7,3.1,2.95,[[0,'Stans, leta avstånd'],[.8,'Sänk nivån och kliv in vid benet'],[1.5,'Lås benet med båda armarna'],[2.3,'Res dig med benet mot bröstet'],[3.5,'Kliv bakåt i en båge'],[4.6,'Led ner och behåll greppet']],[
+ [0,a0],[.7,{}],[1.1,{p:[.14,.56,.08],pi:32,cu:14,hp:-32}],[1.55,{p:[.52,.52,.18],pi:36,cu:16,hp:-30,ht:-10,fL:[.72,.08,.12,F],fR:[-.02,.12,.34,T],hR:['kneeL',.09,-.04,.05],hL:['kneeL',.06,-.12,-.07]}],[2.2,{p:[.54,.54,.2]}],[3,{p:[.3,.8,.2],pi:22,cu:14,hp:-22,ht:0,fL:[.42,.08,.04,F],fR:[.06,.08,.4,F],hR:['kneeL',-.02,-.09,.07],hL:['ankleL',-.02,-.02,-.03]}],[3.5,{}],[4.1,{p:[.06,.78,.34],ya:-14,fL:[.2,.08,.2,F],fR:[-.22,.08,.52,F]}],[4.7,{p:[-.06,.72,.4],pi:34,ya:-18,fL:[.1,.08,.28,F],fR:[-.32,.08,.6,F]}],[5.3,{p:[-.02,.62,.4],pi:44,hp:-30}],[7,{}]],[
+ [0,b0],[1.1,{}],[1.6,{p:[-.04,.8,0],pi:28,cu:14,hR:['shR',.02,.04,.02],hL:['shL',.02,.06,.02]}],[2.2,{}],[3,{p:[-.12,.88,.06],pi:10,cu:8,hp:-12,fL:[.42,.66,-.18,20],fR:[-.1,.08,.1,F],hR:['shR',.02,.06,0],hL:['shL',.02,.06,0]}],[3.5,{fR:[.02,.08,.12,F],p:[-.04,.88,.06]}],[4.1,{p:[.06,.86,-.04],pi:4,fL:[.62,.66,-.26,20],fR:[.14,.08,.04,F],hR:['o',.4,-.05,.4],hL:['o',.4,-.05,-.4]}],[4.7,{p:[-.12,.5,-.02],pi:-34,cu:18,hp:10,fL:[.6,.58,-.32,20],fR:[.22,.08,.1,F],hR:['g',-.5,.24,.3],hL:['g',-.5,.24,-.3]}],[5.2,{p:[-.2,.14,-.02],pi:-58,cu:20,hp:18,fL:[.52,.5,-.32,15],fR:[.24,.08,.16,F],hR:['g',-.62,.07,.3],hL:['g',-.62,.07,-.3]}],[7,{}]]);
+mv('sprawl','Sprawl mot skott',['Höft','Bål','Ben'],6.2,2.3,-0.2,[[0,'Båda i stans'],[.9,'Motståndaren skjuter mot benen'],[1.3,'Skjut bak benen, höften ner'],[2.5,'Håll tyngden på ryggen'],[3.4,'Gå runt till sidan'],[4.6,'Ta kontroll bakifrån']],[
+ [0,b0],[1.05,{}],[1.35,{p:[-.12,.66,0],pi:56,cu:10,hp:-40,fL:[-.2,.08,-.24,F],fR:[-.4,.08,.24,F],hR:['shL',.02,.08,.03],hL:['shR',.02,.08,-.03]}],[1.8,{p:[-.2,.42,0],pi:72,cu:2,hp:-40,fL:[-1.0,.1,-.34,T],fR:[-1.0,.1,.34,T],hR:['back',.1,.02,.17],hL:['back',.1,.02,-.17]}],[3.2,{p:[-.18,.4,0]}],[3.9,{G:[.62,0,180],p:[.04,.48,.5],ya:-48,pi:66,cu:6,fL:[-.5,.1,.42,T],fR:[-.42,.1,.95,T],hR:['back',.02,.08,.1],hL:['back',.02,.1,-.08]}],[4.6,{p:[.72,.52,.5],ya:-100,pi:54,cu:14,hp:-26,fL:[.42,.1,.82,T],fR:[.98,.1,.86,T],hR:['P',.2,-.1,.06],hL:['P',.16,.06,-.16]}],[6.2,{}]],[
+ [0,a0],[.75,{}],[1.1,{p:[.14,.56,.04],pi:34,cu:14,hp:-34}],[1.45,{p:[.38,.48,.04],pi:44,cu:14,hp:-34,fL:[.6,.08,-.14,F],fR:[-.1,.12,.16,T],hR:['kneeL',-.02,.02,0],hL:['kneeR',-.02,.02,0]}],[1.85,{p:[.3,.42,.02],pi:80,cu:6,hp:-6,fL:[-.02,.1,-.18,T],fR:[-.1,.1,.18,T],hR:['g',.86,.07,.24],hL:['g',.86,.07,-.24]}],[3.4,{}],[6.2,{p:[.32,.45,.02],hp:-14}]]);
+mv('klinch','Nackfäste och handkamp',['Grepp','Axlar','Bål'],6,1.2,-0.2,[[0,'En hand bakom nacken, en på överarmen'],[1.4,'Tryck framåt'],[2.8,'Dra tillbaka och bryt balansen'],[4.2,'Byt riktning, håll fötterna i gång']],[
+ [0,{G:[-.44,0,0],p:[0,.8,.05],pi:24,cu:16,hp:-22,fL:[.18,.08,-.17,F],fR:[-.24,.08,.2,F],hR:['neck',.07,.0,.02],hL:['elR',-.03,-.02,.03],eR:[-.1,-.9,.7]}],[1.3,{}],[1.9,{p:[.18,.78,.05],pi:30,fL:[.36,.08,-.17,F],fR:[-.06,.08,.2,F]}],[2.7,{}],[3.4,{p:[-.1,.74,.1],pi:22,fR:[-.36,.08,.24,F],fL:[.08,.08,-.14,F]}],[4.1,{}],[4.8,{p:[-.04,.78,-.1],ya:12,fL:[.14,.08,-.34,F],fR:[-.26,.08,.04,F]}],[5.5,{p:[0,.8,.05],ya:0,pi:24,fL:[.18,.08,-.17,F],fR:[-.24,.08,.2,F]}],[6,{}]],[
+ [0,{G:[.46,0,180],p:[0,.8,.05],pi:24,cu:16,hp:-22,fL:[.18,.08,-.18,F],fR:[-.22,.08,.2,F],hR:['neck',.07,0,.02],hL:['elR',-.03,-.02,.03],eR:[-.1,-.9,.7]}],[1.3,{}],[1.95,{p:[-.2,.79,.05],pi:20,fR:[-.42,.08,.2,F],fL:[-.02,.08,-.18,F]}],[2.7,{}],[3.4,{p:[.12,.72,-.02],pi:42,cu:20,hp:-10,hR:['shR',.02,.04,0],fL:[.3,.08,-.2,F],fR:[-.12,.08,.2,F]}],[4.1,{}],[4.8,{hR:['neck',.05,0,.02],p:[.02,.76,.1],pi:32,ya:12,fL:[.2,.08,-.06,F],fR:[-.18,.08,.32,F]}],[5.5,{p:[0,.8,.05],ya:0,pi:24,cu:16,hp:-22,fL:[.18,.08,-.18,F],fR:[-.22,.08,.2,F]}],[6,{}]]);
+mv('neddrag','Neddrag från nackfäste',['Rygg','Grepp','Bål'],5.8,2.2,-0.2,[[0,'Nackfäste, tryck framåt'],[1.2,'Motståndaren trycker tillbaka'],[1.8,'Kliv bakåt och dra snett neråt'],[2.8,'Följ med ner'],[3.6,'Kontroll framifrån, bröstet på ryggen']],[
+ [0,{G:[-.44,0,0],p:[0,.8,.05],pi:24,cu:16,hp:-22,fL:[.18,.08,-.17,F],fR:[-.24,.08,.2,F],hR:['neck',.07,0,.02],hL:['elR',-.02,-.02,.03]}],[.7,{p:[.08,.79,.05]}],[1.5,{p:[0,.78,.05]}],[2.1,{p:[-.24,.62,.08],pi:36,cu:18,hp:-24,fL:[-.16,.08,-.2,F],fR:[-.52,.08,.24,F],hR:['neck',.05,.05,.02]}],[2.8,{p:[-.24,.5,.02],pi:52,cu:18,hp:-34,fL:[-.42,.08,-.26,F],fR:[-.66,.12,.24,T]}],[3.6,{p:[-.12,.5,0],pi:68,cu:12,hp:-40,fL:[-.52,.12,-.28,T],fR:[-.52,.12,.28,T],hR:['shL',.18,-.06,.12],hL:['shR',.18,-.06,-.12]}],[5.8,{}]],[
+ [0,{G:[.46,0,180],p:[0,.8,.05],pi:24,cu:16,hp:-22,fL:[.18,.08,-.18,F],fR:[-.22,.08,.2,F],hR:['neck',.07,0,.02],hL:['elR',-.02,-.02,.03]}],[.7,{p:[-.06,.8,.05]}],[1.5,{p:[.06,.76,.05],pi:36}],[2.1,{p:[.06,.62,.02],pi:62,cu:20,hp:0,fL:[.16,.08,-.18,F],hR:['kneeL',-.04,.16,0],hL:['kneeR',-.04,.16,0]}],[2.8,{p:[-.02,.46,0],pi:80,cu:6,hp:-8,fL:[-.4,.1,-.18,T],fR:[-.42,.1,.18,T],hR:['g',.5,.07,.22],hL:['g',.5,.07,-.22]}],[5.8,{}]]);
+mv('armdrag','Armdrag till ryggen',['Rygg','Grepp','Ben'],6,2.3,-0.2,[[0,'Kontrollera handleden'],[1.2,'Greppa överarmen'],[1.8,'Dra armen förbi dig och kliv in'],[2.8,'Gå runt till ryggen'],[3.8,'Lås runt midjan']],[
+ [0,Object.assign({},a0,{G:[-.52,0,0],p:[0,.78,.04],pi:28,hR:['handR',-.03,.01,.02],hL:['handR',-.05,.03,-.03]})],[1.1,{}],[1.6,{p:[.06,.74,0],hL:['handR',-.02,.02,0],hR:['elR',.04,-.03,.03]}],[2.2,{p:[.38,.7,-.2],ya:14,pi:30,fL:[.52,.08,-.38,F],fR:[-.02,.08,-.06,F],hR:['elR',.03,-.02,.05],hL:['handR',0,0,0]}],[2.9,{p:[.86,.72,-.52],ya:62,pi:22,fL:[1.02,.08,-.62,F,60],fR:[.6,.08,-.5,F,50],hR:['mid',.1,-.06,.1],hL:['mid',.08,-.02,-.12]}],[3.7,{p:[1.44,.74,-.3],ya:158,pi:22,cu:14,hp:-16,ht:-14,fL:[1.52,.08,-.12,F,170],fR:[1.58,.08,-.5,F,170],hR:['mid',.2,-.1,-.02],hL:['mid',.2,-.08,.04]}],[4.4,{p:[1.4,.74,-.1],ya:178,fL:[1.42,.08,.12,F,178],fR:[1.6,.08,-.3,F,178]}],[6,{}]],[
+ [0,Object.assign({},b0,{G:[.52,0,180],p:[0,.79,.04],pi:28,hR:['o',.44,-.2,.1],hL:['shR',0,-.02,0]})],[1.6,{}],[2.2,{p:[.1,.76,.04],pi:36,ya:-12,tw:-18,hR:['g',.5,.92,-.12],hL:['o',.34,.12,-.16],fL:[.3,.08,-.16,F]}],[2.9,{p:[.1,.78,.04],pi:28,ya:-6,tw:0,hR:['o',.34,.12,.15]}],[3.7,{p:[.06,.8,.02],pi:22,ya:0,hR:['.P',.12,.06,.04],hL:['.P',.12,.08,-.04]}],[6,{}]]);
+mv('kast','Höftkast',['Höft','Ben','Rygg'],6.8,2.75,-0.2,[[0,'Grepp om arm och rygg'],[1,'Kliv in och vänd'],[2,'Höften under motståndaren, böj knäna'],[2.6,'Dra och rotera över höften'],[3.6,'Håll i armen hela vägen ner'],[4.5,'Fortsätt till kontroll']],[
+ [0,{G:[-.36,0,0],p:[0,.84,.04],pi:12,cu:12,hp:-10,fL:[.12,.08,-.17,F],fR:[-.2,.08,.18,F],hR:['back',.14,.1,.04],hL:['elR',-.02,.02,-.02]}],[.9,{}],[1.4,{p:[.2,.74,.06],ya:-70,pi:14,fR:[.36,.08,.12,F,-90],fL:[.1,.08,-.2,F,-50],hR:['back',.12,.1,.06]}],[2,{p:[.36,.62,-.04],ya:-168,pi:24,cu:14,hp:0,fR:[.42,.08,-.22,F,-170],fL:[.42,.08,.14,F,-170],hR:['back',-.04,.12,.02],hL:['elR',0,0,0]}],[2.6,{p:[.36,.72,-.04],ya:-184,pi:58,cu:20,hp:14}],[3.1,{p:[.32,.7,-.04],ya:-196,pi:82,cu:20,hp:10,hR:['shR',0,.06,0]}],[3.6,{p:[.3,.56,-.04],ya:-200,pi:74,cu:18,hp:-12,hR:['shL',0,.08,0],fR:[.4,.08,-.26,F,-170],fL:[.42,.08,.18,F,-170]}],[4.6,{p:[-.02,.44,-.42],ya:-248,pi:66,hp:-30,fR:[.02,.12,-.9,T,-248],fL:[.36,.12,-.74,T,-248],hR:['Sc',.06,.1,.06],hL:['elR',0,.04,0]}],[6.8,{}]],[
+ [0,{G:[.22,0,180],p:[0,.86,.04],pi:10,cu:12,hp:-8,fL:[.12,.08,-.17,F],fR:[-.16,.08,.18,F],hR:['shL',.02,.02,0],hL:['back',.12,.06,0]}],[1.3,{}],[2,{p:[.0,.86,.02],pi:16,hR:['shL',-.02,.06,0],hL:['shR',0,.04,0]}],[2.6,{p:[.24,1.08,.02],pi:66,cu:16,hp:10,fL:[-.36,.62,-.14,40],fR:[-.4,.6,.16,40],kL:[.6,.2,0],kR:[.6,.2,0]}],[3.05,{p:[.62,1.06,.02],pi:140,cu:16,hp:14,fL:[.34,1.7,-.14,40],fR:[.3,1.72,.16,40],hL:['o',.3,.2,-.2]}],[3.45,{p:[1.02,.56,.02],pi:212,cu:18,hp:20,fL:[1.42,1.1,-.16,-20],fR:[1.4,1.14,.18,-20]}],[3.8,{p:[1.1,.14,.02],pi:268,cu:14,hp:22,fL:[1.7,.16,-.18,-20],fR:[1.66,.2,.2,-20],kL:[1,.2,0],kR:[1,.2,0],hL:['g',.66,.08,-.5],hR:['handL',0,0,0]}],[4.6,{fL:[1.58,.08,-.2,0],fR:[1.56,.08,.22,0]}],[6.8,{}]]);
+mv('upp','Uppresning från underläge',['Ben','Bål','Höft'],6.4,1.9,-0.25,[[0,'Underläge med bred bas'],[1,'Upp med ena foten, rak rygg'],[1.8,'Ta kontroll på händerna'],[2.6,'Res dig explosivt'],[3.6,'Bryt greppet'],[4.3,'Vänd dig in mot motståndaren']],[
+ [0,{G:[0,0,0],p:[0,.47,0],pi:78,cu:4,hp:-38,fL:[-.4,.1,-.17,T],fR:[-.4,.1,.17,T],hR:['g',.46,.07,.22],hL:['g',.46,.07,-.22]}],[.9,{}],[1.6,{p:[-.02,.5,0],pi:24,cu:8,hp:-16,fL:[.34,.08,-.2,F],hR:['handR',0,.02,0],hL:['handL',0,.02,0]}],[2.4,{}],[3.1,{p:[.1,.84,0],pi:14,cu:6,hp:-8,fL:[.26,.08,-.2,F],fR:[-.06,.08,.2,F]}],[3.7,{p:[.3,.82,0],pi:18,fL:[.5,.08,-.2,F],hR:['.P',.2,-.04,.16],hL:['.P',.2,-.04,-.16]}],[4.3,{p:[.62,.78,.06],ya:80,fL:[.72,.08,-.12,F,70],fR:[.42,.08,.2,F,90]}],[4.9,{p:[.72,.77,0],ya:178,pi:36,cu:18,hp:-42,fL:[.52,.08,.16,F,180],fR:[.92,.08,-.18,F,180],hR:['o',.33,.12,.15],hL:['o',.38,.16,-.13]}],[6.4,{}]],[
+ [0,{G:[-.34,0,0],p:[-.04,.5,.16],pi:52,cu:16,hp:-26,ht:10,fL:[-.42,.1,-.02,T],fR:[-.3,.08,.44,F],hR:['mid',.06,-.14,.06],hL:['mid',.04,-.14,-.06]}],[.9,{}],[1.6,{p:[.02,.52,.08],pi:26,cu:12,hp:-14,ht:16,hR:['mid',.13,-.06,.04],hL:['mid',.13,-.06,-.04]}],[2.4,{}],[3.1,{p:[.12,.82,.08],pi:16,fL:[.06,.08,-.14,F],fR:[-.12,.08,.26,F],hR:['P',.16,.1,.05],hL:['P',.16,.1,-.05]}],[3.7,{p:[.14,.8,.06],pi:22,hR:['P',-.02,.06,.16],hL:['P',-.02,.06,-.16]}],[4.4,{p:[0,.735,.04],pi:36,cu:18,hp:-42,ht:0,fL:[.18,.08,-.16,F],fR:[-.24,.08,.2,F],hR:['o',.33,.12,.15],hL:['o',.38,.16,-.13]}],[6.4,{}]]);
+mv('rulle','Rullning i parterr',['Rygg','Bål','Grepp'],6.4,.6,-0.3,[[0,'Lås runt midjan, bröstet mot ryggen'],[1.4,'Dra in och kom under med höften'],[2.1,'Brygga och rulla över'],[3.6,'Tillbaka på mage, behåll låset']],null);
+mv('halvn','Halvnelson',['Rygg','Axlar','Ben'],6.6,2.6,-0.35,[[0,'Kontroll på sidan'],[1.1,'Armen under armen, handen på bakhuvudet'],[2.1,'Gå runt i en båge'],[3.3,'Vänd på rygg'],[4.4,'Bröst mot bröst, håll kvar']],null);
+mv('brygga','Brygga',['Säte','Rygg','Nacke'],5.2,2,-0.25,[[0,'Ligg på rygg, fötterna nära rumpan'],[1,'Tryck upp höften, stöd med händerna'],[2.4,'Håll tre sekunder'],[3.6,'Sänk lugnt']],[
+ [0,Object.assign({G:[.1,0,180],p:[0,.12,0],fL:[.36,.08,-.18,F],fR:[.36,.08,.18,F],hR:['g',-.62,.07,.26],hL:['g',-.62,.07,-.26],eR:[.7,.5,.5],eL:[.7,.5,.5]},{pi:-90,cu:6,hp:8})],[.9,{}],[1.8,{p:[.04,.5,0],pi:-122,cu:-14,hp:-34}],[3.5,{p:[.03,.52,0],pi:-124}],[4.4,{p:[0,.12,0],pi:-90,cu:6,hp:8}],[5.2,{}]]);
+mv('kull','Kullerbytta framåt',['Bål','Balans','Koordination'],4.6,1.35,-0.35,[[0,'Sätt händerna i mattan'],[.9,'Haka mot bröstet, rund rygg'],[1.4,'Rulla över övre ryggen'],[2.1,'Res dig utan händer']],[
+ [0,{G:[-.8,0,0],p:[0,.84,0],pi:24,cu:16,hp:-16,fL:[.06,.08,-.12,F],fR:[.02,.08,.12,F],hR:['o',.4,-.2,.16],hL:['o',.34,.12,-.16]}],[.8,{p:[.0,.5,0],pi:62,cu:34,hp:30,hR:['g',.52,.07,.2],hL:['g',.52,.07,-.2]}],[1.15,{p:[.26,.62,0],pi:112,cu:44,hp:52,fL:[.02,.14,-.12,60],fR:[-.02,.14,.12,60]}],[1.5,{p:[.68,.5,0],pi:178,cu:50,hp:50,fL:[.62,.86,-.12,60],fR:[.6,.86,.12,60],hR:['g',.6,.1,.3],hL:['g',.6,.1,-.3]}],[1.85,{p:[1.04,.16,0],pi:258,cu:46,hp:40,fL:[1.42,.46,-.12,-20],fR:[1.4,.46,.12,-20],hR:['kneeR',0,0,0],hL:['kneeL',0,0,0]}],[2.2,{p:[1.3,.2,0],pi:318,cu:42,hp:20,fL:[1.52,.08,-.13,F],fR:[1.5,.08,.13,F],hR:['o',.44,-.1,.16],hL:['o',.44,-.1,-.16]}],[2.75,{p:[1.44,.5,0],pi:394,cu:22,hp:-20}],[3.3,{p:[1.48,.84,0],pi:384,cu:16,hp:-16}],[4.6,{}]]);
+/* låst par som rullar runt sin gemensamma längdaxel */
+const roll=X=>{const lie=(o)=>Object.assign({cu:4,hp:-14,fL:[-.9,.1,-.14,I],fR:[-.9,.1,.14,I]},o);
+  X.A=[[0,lie({G:[-.1,0,0],p:[-.22,.38,0],pi:84,cu:10,hp:-18,ht:16,fL:[-1.02,.12,-.24,T],fR:[-1.02,.12,.24,T],hR:['P',.2,-.13,.03],hL:['P',.2,-.13,-.03],eR:[-.1,-.1,1],eL:[-.1,-.1,1]})],[6.4,{}]];
+  X.B=[[0,lie({G:[.05,0,0],p:[0,.15,0],pi:88,hR:['g',.8,.08,.3],hL:['g',.8,.08,-.3],eR:[0,.2,1],eL:[0,.2,1]})],[6.4,{}]];
+  X.spin=s=>{const e=u=>u<=0?0:u>=1?1:u*u*(3-2*u);return 360*e((s-1.7)/2)};X.lift=s=>.05*Math.max(0,Math.sin(Math.PI*Math.max(0,Math.min(1,(s-1.6)/2.2))))};roll(HOLO.w_rulle);
+{const X=HOLO.w_halvn;X.B=[[0,{G:[0,0,0],p:[0,.15,0],pi:88,cu:2,ro:0,hp:-12,fL:[-.84,.09,-.16,I],fR:[-.84,.09,.16,I],hR:['g',.62,.07,.42],hL:['g',.62,.07,-.42],eR:[.1,.1,1],eL:[.1,.1,1]}],[2.3,{}],[3,{p:[.02,.2,-.06],ro:-86,fL:[-.8,.12,-.1,I],fR:[-.72,.2,.02,90],hR:['g',.5,.5,.1]}],[3.7,{p:[0,.14,-.16],ro:-176,cu:-8,hp:-10,fL:[-.66,.08,.02,30],fR:[-.62,.08,-.36,30],kL:[1,.2,0],kR:[1,.2,0],hR:['g',.7,.08,-.6],hL:['handR',0,0,0]}],[6.6,{}]];
+ X.A=[[0,{G:[.02,.46,-90],p:[0,.4,.06],pi:64,cu:14,hp:-34,fL:[-.42,.1,-.2,T],fR:[-.42,.1,.26,T],hR:['P',.06,.1,.04],hL:['back',.1,.08,.0]}],[1,{}],[1.8,{p:[.0,.42,-.16],ya:14,hL:['head',-.02,.08,0],hR:['back',.04,.1,.12],fL:[-.42,.1,-.38,T],fR:[-.42,.1,.1,T]}],[2.5,{p:[.06,.44,-.44],ya:44,fL:[-.2,.1,-.9,T],fR:[-.36,.1,-.42,T]}],[3.3,{p:[.2,.38,-.5],ya:52,pi:70,fL:[-.06,.1,-1.0,T],fR:[-.3,.1,-.6,T]}],[4,{p:[.24,.32,-.42],ya:40,pi:80,cu:6,hp:-36,hL:['neck',.02,.02,-.08],hR:['hipR',.06,.04,.06]}],[6.6,{}]]}
+})();
 
 /* ---------- verkliga brottare: kropparna räknas ut i grafikkretsen (WebGL). Saknas det används hologrammet. ---------- */
 const BODY3D=(()=>{
@@ -1729,7 +1753,7 @@ void main(){vec2 v=(gl_FragCoord.xy*2.-rs)/rs.y;vec3 w=normalize(tg-ro),e=normal
   const put=(b,J)=>{let n=b*NB;const st=[];const add=(a,c,ra,rb)=>{const o=n*4;PA[o]=a[0];PA[o+1]=a[1];PA[o+2]=a[2];PA[o+3]=ra;PB[o]=c[0]-a[0];PB[o+1]=c[1]-a[1];PB[o+2]=c[2]-a[2];PB[o+3]=rb;n++};
     const up=vn(vsub(J.Sc,J.P)),sd0=vsub(J.S[1].sh,J.S[-1].sh),sd=vn(vsub(sd0,vs(up,vdot(sd0,up)))),fw=[up[1]*sd[2]-up[2]*sd[1],up[2]*sd[0]-up[0]*sd[2],up[0]*sd[1]-up[1]*sd[0]];
     /* rundad rygg när bålen lutar */
-    const cur=0.05*Math.min(1,Math.abs(fw[1])*1.2),at=(u,f,s)=>{const w=Math.max(0,Math.min(1,u/0.48));return v3(v3(v3(J.P,vs(up,u)),vs(fw,f-cur*4*w*(1-w))),vs(sd,s))};
+    const cur=0.05*Math.min(1,Math.abs(fw[1])*1.2),at=(u,f,s)=>{const w=Math.max(0,Math.min(1,u/0.48)),b=4*w*(1-w);return v3(v3(v3(v3(J.P,vs(up,u)),vs(fw,f-(J.mb?0:cur*b))),vs(sd,s)),J.mb?vs(J.mb,b):[0,0,0])};
     const hu=vn(vsub(J.head,J.neck)),hr0=[hu[1]*sd[2]-hu[2]*sd[1],hu[2]*sd[0]-hu[0]*sd[2],hu[0]*sd[1]-hu[1]*sd[0]],hf=vn(hr0),hd=v3(J.head,vs(hu,0.015)),H=(u,f,s)=>v3(v3(v3(hd,vs(hu,u)),vs(hf,f)),vs(sd,s));
     add(at(0,0,-.062),at(0,0,.062),.102,.102);add(at(.15,.005,-.05),at(.15,.005,.05),.092,.092);add(at(.28,.008,-.074),at(.28,.008,.074),.106,.106);add(at(.4,0,-.1),at(.4,0,.1),.102,.102);
     add(at(.478,-.014,-.13),at(.478,-.014,.13),.062,.062);for(const s of [-1,1])add(at(.385,.066,.035*s),at(.41,.056,.115*s),.056,.054);for(const s of [-1,1])add(at(.2,-.02,.088*s),at(.4,-.035,.135*s),.05,.062);for(const s of [-1,1])add(at(-.045,-.055,.062*s),at(-.03,-.05,.075*s),.08,.076);
@@ -1749,9 +1773,9 @@ void main(){vec2 v=(gl_FragCoord.xy*2.-rs)/rs.y;vec3 w=normalize(tg-ro),e=normal
       sph(k++,[hp,kn,an,to],.105)}
     sph(0,[J.P,J.head,J.S[-1].hand,J.S[1].hand,J.S[-1].toe,J.S[1].toe,J.S[-1].knee,J.S[1].knee,J.S[-1].el,J.S[1].el],.16);
     [J.P,up,sd,fw,hd,hu,hf].forEach((x,i)=>FR.set(x,(b*7+i)*3))};
-  const draw=o=>{if(!init())return false;const X=o.X,J=body(X,kf(X,o.t)),F=o.fit,live=!o.mini,dp=live?Math.min(2,window.devicePixelRatio||1):2;let W=o.W*dp,Hh=o.H*dp;if(live){const m=Math.min(1,860/W)*q;W*=m;Hh*=m}W=Math.max(8,Math.round(W));Hh=Math.max(8,Math.round(Hh));
+  const draw=o=>{if(!init())return false;const X=o.X,J=poseOf(X,o.t),F=o.fit,live=!o.mini,dp=live?Math.min(2,window.devicePixelRatio||1):2;let W=o.W*dp,Hh=o.H*dp;if(live){const m=Math.min(1,860/W)*q;W*=m;Hh*=m}W=Math.max(8,Math.round(W));Hh=Math.max(8,Math.round(Hh));
     put(0,J);if(J.two)put(1,J.two);if(cv.width!==W||cv.height!==Hh){cv.width=W;cv.height=Hh}gl.viewport(0,0,W,Hh);
-    const asp=W/Hh,hy=(F.y1-F.y0)/2+.08,fl=2.6,ty=Math.max(.34,F.y1*.47),dist=Math.max(hy*1.02*fl,F.r*.74*fl/asp)+F.r*.35,pt=.30,y=o.yaw,mx=J.two?(J.P[0]+J.two.P[0]+J.Sc[0]+J.two.Sc[0])/4:(J.P[0]+J.Sc[0])/2,tg=o.tg||[F.cx+(mx-F.cx)*.75,ty,0],di=o.di||dist,z=-Math.cos(pt)*di,ro=[tg[0]+z*Math.sin(y),tg[1]+Math.sin(pt)*di,tg[2]+z*Math.cos(y)];
+    const asp=W/Hh,hy=(F.y1-F.y0)/2+.08,fl=2.6,ty=Math.max(.34,F.y1*.47),dist=Math.max(hy*1.02*fl,F.r*.74*fl/asp)+F.r*.35+(X.rig?Math.max(0,1.15-hy)*1.5:0),pt=.30,y=o.yaw,mx=J.two?(J.P[0]+J.two.P[0]+J.Sc[0]+J.two.Sc[0])/4:(J.P[0]+J.Sc[0])/2,mz=J.two?(J.P[2]+J.two.P[2])/2:J.P[2],tg=o.tg||[F.cx+(mx-F.cx)*(X.rig?.85:.75),ty,X.rig?mz*.8:0],di=o.di||dist,z=-Math.cos(pt)*di,ro=[tg[0]+z*Math.sin(y),tg[1]+Math.sin(pt)*di,tg[2]+z*Math.cos(y)];
     gl.uniform4fv(U.A,PA);gl.uniform4fv(U.B,PB);gl.uniform4fv(U.S,SP);gl.uniform3fv(U.F,FR);gl.uniform3fv(U.ro,ro);gl.uniform3fv(U.tg,tg);gl.uniform2f(U.rs,W,Hh);gl.uniform1f(U.fl,fl);gl.uniform1f(U.two,J.two?1:0);gl.uniform1f(U.mc,F.cx);gl.drawArrays(gl.TRIANGLES,0,3);
     const c=o.ctx;c.globalCompositeOperation='source-over';c.shadowBlur=0;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(cv,0,0,W,Hh,0,0,o.W,o.H);
     /* sänk upplösningen på telefoner som inte hinner med */
@@ -3288,7 +3312,7 @@ W('kullb','Kullerbyttor bakåt och över axeln','Uppvärmning',B9,6,HG,['Sätt d
 W('rorl','Rörlighet för nacke, axlar och höfter','Uppvärmning',AL,7,HG,['Lugna nackrörelser framåt, bakåt och åt sidorna','Armcirklar och bålrotationer','Djupa utfall med rotation','Höftöppnare i djup huk'],['Aldrig ryck i nacken','Andas lugnt'],'ring'),
 W('jogg','Mattjogg med signaler','Uppvärmning',AL,6,HG,['Alla joggar runt mattan','En klapp: ner på mage och upp','Två klapp: kullerbytta','Tre klapp: sprawl'],['Titta upp, håll avstånd','Snabbt upp i rörelse igen'],'fri'),
 W('raka','Räkgång','Uppvärmning',AL,5,HG,['Ligg på rygg med böjda ben','Skjut ifrån med en fot och för höften bakåt','Byt sida och ta dig över mattan'],['Upp på axeln innan höften flyttas','Samma rörelse används när du ska ur underläge'],'led'),
-W('spegl','Spegeln','Uppvärmning',B7,5,PR,['Stå i stans mitt emot varandra','En leder med steg, nivåsänkning och riktningsbyten','Den andra speglar, byt efter 30 sekunder'],['Korsa aldrig fötterna','Ögonen på motståndarens bröst'],'tre','stans'),
+W('spegl','Spegeln','Uppvärmning',B7,5,PR,['Stå i stans mitt emot varandra','En leder med steg, nivåsänkning och riktningsbyten','Den andra speglar, byt efter 30 sekunder'],['Korsa aldrig fötterna','Ögonen på motståndarens bröst'],'tre'),
 W('bar','Bära och kliva över','Uppvärmning',B9,6,PR,['Bär kompisen på ryggen halva mattan','Byt och kom tillbaka','Avsluta med tio kliv över och krypa under kompisen'],['Lyft med benen och rak rygg','Välj någon i din egen vikt'],'led'),
 /* Stans */
 W('stans','Grundstans','Stans och rörelse',AL,8,HG,['Fötterna axelbrett, en fot lite fram','Böj knäna, bröstet upp och armbågarna nära kroppen','Tränaren går runt och knuffar lätt för att testa balansen'],['Tyngden på framfoten','Händerna framför dig, redo'],'ring','stans'),
@@ -3299,49 +3323,49 @@ W('knatag','Tå mot tå','Stans och rörelse',B7,5,PR,['Stå i stans mitt emot v
 W('mittk','Håll mitten','Stans och rörelse',B9,6,PR,['Starta i mitten av mattan','Tryck ut den andra utan nedtagning','Den som står i mitten när tiden går ut vinner'],['Lågt huvud, höfter under dig','Gå i vinkel, inte rakt'],'par','klinch'),
 W('vinkel','Kliv i vinkel','Stans och rörelse',U13,8,PR,['A trycker framåt','B kliver ut åt sidan och skapar vinkel','Avsluta med ett lätt grepp om benet'],['Flytta fötterna först','Utnyttja trycket du får'],'runt'),
 /* Handkamp */
-W('hander','Handledskontroll','Handkamp',B9,8,PR,['Ta grepp om kompisens handled','Kompisen vrider sig fri mot tummen och tar eget grepp','Turas om, öka tempot'],['Armbågarna nära kroppen','Ge aldrig bort händerna gratis'],'tre','klinch'),
+W('hander','Handledskontroll','Handkamp',B9,8,PR,['Ta grepp om kompisens handled','Kompisen vrider sig fri mot tummen och tar eget grepp','Turas om, öka tempot'],['Armbågarna nära kroppen','Ge aldrig bort händerna gratis'],'tre'),
 W('nack','Nackfäste och rörelse','Handkamp',B9,8,PR,['En hand bakom nacken, den andra på överarmen','Dra och tryck för att få den andra ur balans','Byt sida efter 30 sekunder'],['Greppet på bakhuvudet, inte på halsen','Tyngden genom underarmen'],'par','klinch'),
-W('under','Pummla om insidan','Handkamp',B9,8,PR,['Bröst mot bröst med en arm under och en över','Byt arm växelvis och jobba in underarmen','Först lugnt, sedan med motstånd'],['Höfterna nära','Huvudet upp mot kompisens axel'],'tre','klinch'),
-W('armdrag','Armdrag till ryggen','Handkamp',U13,10,PR,['Kontrollera handleden','Greppa överarmen med andra handen och dra förbi dig','Kliv runt och ta grepp om midjan bakifrån'],['Dra armen över kroppen','Fötterna flyttas samtidigt som draget'],'runt'),
+W('under','Pummla om insidan','Handkamp',B9,8,PR,['Bröst mot bröst med en arm under och en över','Byt arm växelvis och jobba in underarmen','Först lugnt, sedan med motstånd'],['Höfterna nära','Huvudet upp mot kompisens axel'],'tre'),
+W('armdrag','Armdrag till ryggen','Handkamp',U13,10,PR,['Kontrollera handleden','Greppa överarmen med andra handen och dra förbi dig','Kliv runt och ta grepp om midjan bakifrån'],['Dra armen över kroppen','Fötterna flyttas samtidigt som draget'],'runt','armdrag'),
 W('neddrag','Neddrag från nackfäste','Handkamp',B9,10,PR,['Ta nackfäste och tryck framåt','När den andra trycker tillbaka: kliv bakåt och dra snett neråt','Följ med ner och ta kontroll framifrån'],['Vänta på motkraften','Led ner, ryck inte i nacken'],'par','neddrag'),
 W('duck','Under armen','Handkamp',U13,10,PR,['Lyft kompisens armbåge','Sänk nivån och för huvudet under armen','Kliv runt till ryggen'],['Ögonen upp hela vägen','Litet lyft, stort steg'],'runt'),
-W('grepplek','Vem får greppet?','Handkamp',B7,6,PR,['Stå i stans mitt emot varandra','Försök få grepp om kompisens båda handleder','Håll i tre sekunder för en poäng'],['Rör fötterna hela tiden','Vrid dig loss mot tummen'],'tre','klinch'),
+W('grepplek','Vem får greppet?','Handkamp',B7,6,PR,['Stå i stans mitt emot varandra','Försök få grepp om kompisens båda handleder','Håll i tre sekunder för en poäng'],['Rör fötterna hela tiden','Vrid dig loss mot tummen'],'tre'),
 W('klapp','Klappa axeln','Handkamp',K5,5,PR,['Stå i stans','Försök klappa kompisens axel utan att bli klappad själv','Först till fem, byt sedan kompis'],['Rör fötterna','Skydda med händerna'],'tre'),
 /* Nedtagning */
 W('dubbel','Dubbelt benfäste','Nedtagning',AL,12,PR,['Sänk nivån och kliv in mellan kompisens fötter','Grepp bakom båda knävecken, örat mot sidan','Kliv upp med bakre foten och driv åt sidan ner på mattan'],['Huvudet upp och tätt mot kroppen','Kompisen landar med hakan mot bröstet','Först utan motstånd'],'in','dubbel'),
 W('enkel','Enkelt benfäste','Nedtagning',B7,12,PR,['Sänk nivån och ta främre benet','Res dig med benet mellan dina ben','Kliv bakåt i cirkel och led ner'],['Bröstet mot låret','Lås benet med båda armarna'],'in','enkel'),
 W('enkels','Avsluta enkelt benfäste på tre sätt','Nedtagning',U13,12,PR,['Starta med benet redan uppe','Avslut 1: kliv bakåt och tryck ner axeln','Avslut 2: svep stödbenet lätt','Avslut 3: byt till dubbelt benfäste'],['Fortsätt röra dig, stanna inte','Kontroll hela vägen ner'],'par','enkel'),
 W('hog','Högt benfäste till ryggen','Nedtagning',U13,10,PR,['Skott mot främre låret','Knip låret mot bröstet och kliv upp','Gå runt till ryggen'],['Örat mot revbenen','Höften in under dig'],'runt','enkel'),
-W('fot','Fotfäste','Nedtagning',B9,10,PR,['Gör en fint uppåt med handen','Sänk dig djupt och ta grepp om hälen','Tryck axeln mot smalbenet och led bakåt'],['Tryck aldrig mot sidan av knät','Fint före attack'],'in','enkel'),
+W('fot','Fotfäste','Nedtagning',B9,10,PR,['Gör en fint uppåt med handen','Sänk dig djupt och ta grepp om hälen','Tryck axeln mot smalbenet och led bakåt'],['Tryck aldrig mot sidan av knät','Fint före attack'],'in'),
 W('fint','Fint före attack','Nedtagning',B9,8,PR,['Finta nivåsänkning eller hand mot huvudet','Se hur kompisen reagerar','Attackera när vikten hamnar fel'],['Finten ska se äkta ut','Korta pauser, sedan full fart'],'in','skott'),
 W('kedja','Attackkedja: enkelt till dubbelt','Nedtagning',U13,10,PR,['Ta enkelt benfäste','Kompisen försvarar genom att dra tillbaka benet','Byt direkt till andra benet eller båda'],['Fortsätt framåt','Andra attacken kommer direkt'],'in','dubbel'),
 W('skottled','Skott på led','Nedtagning',B7,8,'Led om 3–4',['En står kvar som mottagare','De andra gör varsitt skott och lyfter lätt','Sista går in som ny mottagare'],['Teknik före fart','Alla får lika många försök'],'p 20 30;p 14 30;p 8 30;o 58 30;r 24 30 53 30','dubbel'),
 W('knaskott','Nedtagning från knä','Nedtagning',K5,8,PR,['Båda står på knä mitt emot varandra','Krama om kompisen runt magen','Knuffa försiktigt omkull och håll kvar'],['Mjuka fall','Byt efter varje gång'],'tre'),
-W('bakned','Ner från ryggen','Nedtagning',B9,10,PR,['Stå bakom med lås om midjan','Sätt din fot bakom kompisens häl','Sätt dig snett bakåt och följ med runt'],['Sätt dig bredvid, inte under','Landa mjukt och ta kontroll'],'p 45 30;o 51 30;r 45 34 34 42','upp'),
+W('bakned','Ner från ryggen','Nedtagning',B9,10,PR,['Stå bakom med lås om midjan','Sätt din fot bakom kompisens häl','Sätt dig snett bakåt och följ med runt'],['Sätt dig bredvid, inte under','Landa mjukt och ta kontroll'],'p 45 30;o 51 30;r 45 34 34 42'),
 /* Försvar */
-W('sprawl','Sprawl på signal','Försvar',AL,6,HG,['Rör dig i stans','På signal: skjut bak benen och sänk höften mot mattan','Snabbt upp i stans igen'],['Höften ner först','Händerna framför dig'],'fri','sprawl'),
+W('sprawl','Sprawl på signal','Försvar',AL,6,HG,['Rör dig i stans','På signal: skjut bak benen och sänk höften mot mattan','Snabbt upp i stans igen'],['Höften ner först','Händerna framför dig'],'fri','spr1'),
 W('sprawlp','Sprawl mot skott','Försvar',B9,10,PR,['A gör ett lugnt skott','B gör sprawl och lägger tyngden på ryggen','B går runt till sidan och tar kontroll'],['Höften tung','Tryck ner huvudet med underarmen, inte halsen'],'par','sprawl'),
 W('blocka','Handförsvar','Försvar',B9,8,PR,['A försöker nå benen i halvfart','B stoppar med händer, underarmar och panna','Byt efter fem försök'],['Första försvaret är händerna','Behåll stansen'],'tre'),
 W('enfot','Balans på ett ben','Försvar',B9,8,PR,['A håller B:s ben','B håller balansen, trycker ner huvudet och vrider ut knät','Försök få ner foten i mattan'],['Hoppa små hopp','Håll i handlederna'],'par','enkel'),
 W('kontra','Sprawl och kontra','Försvar',U13,10,PR,['A skjuter, B gör sprawl','B släpper trycket och skjuter tillbaka direkt','Tre repetitioner var, sedan byte'],['Attackera när den andra reser sig','Snabb övergång'],'par','sprawl'),
-W('raddbak','Räddning vid lås bakifrån','Försvar',U13,10,PR,['A har lås om midjan bakifrån','B sänker höften och bryter händerna','B vänder sig in mot A'],['Händerna först, sedan höften','Bred bas'],'bak','upp'),
+W('raddbak','Räddning vid lås bakifrån','Försvar',U13,10,PR,['A har lås om midjan bakifrån','B sänker höften och bryter händerna','B vänder sig in mot A'],['Händerna först, sedan höften','Bred bas'],'bak'),
 /* Kast */
 W('hoft','Höftkast','Kast',B9,15,PR,['Grepp om arm och rygg','Kliv in och vänd så att höften kommer under kompisens','Böj knäna, dra och rotera över höften'],['Använd tjockmatta till att börja med','Håll i armen så att kompisen landar mjukt','Börja med bara inklivet, tio gånger'],'par','kast',['Matta','Tjockmatta']),
-W('hoftin','Inkliv till höftkast','Kast',B9,8,PR,['Kliv in, vänd och lasta kompisen på höften','Lyft så att fötterna lättar, ställ ner igen','Tio inkliv per sida'],['Knäna böjda','Höften djupare än kompisens'],'tre','kast'),
-W('arm','Armkast','Kast',U13,15,PR,['Lås armen med båda händerna','Vänd in med ryggen mot kompisen','Böj knäna och rulla kompisen över axeln'],['Tjockmatta tills tekniken sitter','Dra armen mot din motsatta höft'],'par','kast',['Matta','Tjockmatta']),
+W('hoftin','Inkliv till höftkast','Kast',B9,8,PR,['Kliv in, vänd och lasta kompisen på höften','Lyft så att fötterna lättar, ställ ner igen','Tio inkliv per sida'],['Knäna böjda','Höften djupare än kompisens'],'tre'),
+W('arm','Armkast','Kast',U13,15,PR,['Lås armen med båda händerna','Vänd in med ryggen mot kompisen','Böj knäna och rulla kompisen över axeln'],['Tjockmatta tills tekniken sitter','Dra armen mot din motsatta höft'],'par','',['Matta','Tjockmatta']),
 W('fallt','Landa rätt','Kast',B7,8,HG,['Börja sittande: rulla bakåt med hakan mot bröstet','Samma sak från huk och sedan stående','Prova åt sidan, slå av fallet med armen'],['Ta aldrig emot med rak arm','Hakan mot bröstet varje gång'],'ring'),
-W('livtag','Livtag och lyft','Kast',U13,12,PR,['Lås runt midjan, bröst mot bröst','Sänk höften under kompisens och lyft','Ställ ner kontrollerat åt sidan'],['Lyft med benen','Bara lyft, inget kast bakåt','Jämna par i vikt'],'par','klinch',['Matta','Tjockmatta']),
+W('livtag','Livtag och lyft','Kast',U13,12,PR,['Lås runt midjan, bröst mot bröst','Sänk höften under kompisens och lyft','Ställ ner kontrollerat åt sidan'],['Lyft med benen','Bara lyft, inget kast bakåt','Jämna par i vikt'],'par','',['Matta','Tjockmatta']),
 W('kastserie','Kastserie på tjockmatta','Kast',U13,12,'Led om 3–4',['En kastas i taget på tjockmattan','Fem kast och sedan byte','Växla mellan höftkast och armkast'],['Tränaren står vid mattan','Vänta tills mattan är tom'],'p 20 30;p 14 30;o 44 30;z 56 18 82 42;r 46 30 64 30','kast',['Tjockmatta','Matta']),
 /* Parterr */
 W('grundp','Grundställning i parterr','Parterr',AL,6,PR,['Undre på händer och knän med bred bas','Övre på sidan med en arm om midjan och en på armbågen','Övre trycker åt olika håll, undre håller balansen'],['Undre: rumpan mot hälarna, huvudet upp','Övre: tyngden på kompisen, inte på egna knän'],'p 47 28;o 52 32'),
 W('uppr','Uppresning från underläge','Parterr',AL,10,PR,['Sätt upp ena foten och håll ryggen rak','Ta kontroll på händerna runt midjan','Res dig, bryt greppet och vänd dig in mot kompisen'],['Händerna innan du reser dig','Explosivt första steg'],'bak','upp'),
 W('sittut','Sitt ut och vänd','Parterr',B9,10,PR,['Från parterr: kliv upp med yttre foten','Skjut fram andra benet och sitt ut','Vänd dig över axeln tillbaka mot kompisen'],['Snabb höft','Håll armbågen tätt'],'bak'),
 W('bryt','Bryt ner i parterr','Parterr',B9,10,PR,['Övre drar in närmsta armen','Tryck framåt med bröstet','Följ med ner på mage och kontrollera höften'],['Tryck snett framåt','Benen aktiva bakom dig'],'p 47 28;o 52 32;r 47 26 60 22'),
-W('hall','Håll kvar i 20 sekunder','Parterr',B7,8,PR,['Övre börjar bakom undre','Undre försöker resa sig eller vända sig om','Övre håller kvar i 20 sekunder, byt sedan'],['Tyngden på kompisen','Följ rörelsen i stället för att klamra'],'tre','upp'),
+W('hall','Håll kvar i 20 sekunder','Parterr',B7,8,PR,['Övre börjar bakom undre','Undre försöker resa sig eller vända sig om','Övre håller kvar i 20 sekunder, byt sedan'],['Tyngden på kompisen','Följ rörelsen i stället för att klamra'],'tre'),
 W('rida','Följ som en skugga','Parterr',B9,8,PR,['Övre har bara bröstet mot ryggen, inga händer','Undre rör sig åt alla håll','Övre följer med för att stanna ovanpå'],['Knäna lätt från mattan','Känn var tyngden är'],'p 47 28;o 52 32'),
 /* Vändningar */
 W('rulle','Rullning','Vändningar',B9,12,PR,['Lås runt midjan bakifrån, bröstet mot ryggen','Dra kompisen mot dig och för in höften','Brygga lätt och rulla runt åt sidan'],['Kramen ska vara tät innan du rullar','Titta åt det håll du rullar','Prova åt båda håll'],'p 47 30;o 53 30','rulle'),
-W('halvn','Halvnelson','Vändningar',B9,12,PR,['Kompisen ligger på mage','För armen under kompisens arm och handen mot bakhuvudet','Gå runt i en båge och vänd på rygg'],['Gå med fötterna, bänd inte i nacken','Bröstet mot kompisen hela vägen'],'p 47 24;o 52 32;r 46 22 60 16'),
+W('halvn','Halvnelson','Vändningar',B9,12,PR,['Kompisen ligger på mage','För armen under kompisens arm och handen mot bakhuvudet','Gå runt i en båge och vänd på rygg'],['Gå med fötterna, bänd inte i nacken','Bröstet mot kompisen hela vägen'],'p 47 24;o 52 32;r 46 22 60 16','halvn'),
 W('korsben','Bengrepp och vändning','Vändningar',U13,12,PR,['Korsa kompisens fotleder och lås','Lyft höften och vänd med hela kroppen','Fortsätt till nästa poäng om låset sitter'],['Lås mot bröstet','Avbryt direkt om det tar i knät'],'p 38 30;o 52 30'),
 W('vagga','Vaggan','Vändningar',B9,10,PR,['En arm runt nacken och en i knävecket','Knäpp händerna och dra ihop knä och huvud','Rulla kompisen till rygg och håll'],['Lås tätt innan du rullar','Greppet runt nacken, aldrig över halsen'],'p 47 26;o 52 32'),
 W('pannk','Vänd pannkakan','Vändningar',K5,8,PR,['Den ena ligger platt på mage som en pannkaka','Den andra försöker vända på hen inom 20 sekunder','Byt roller'],['Ta tag i kroppen, inte i kläder eller fingrar','Skratta gärna'],'tre'),
@@ -3349,18 +3373,18 @@ W('halln','Hållning till fall','Vändningar',B7,8,PR,['Starta på sidan över e
 /* Fall och brygga */
 W('brygga','Brygga steg för steg','Fall och brygga',B9,8,HG,['Ligg på rygg med fötterna nära rumpan','Tryck upp höften och stöd med händerna','Håll tre sekunder och sänk lugnt'],['Händerna tar alltid en del av vikten','Inget motstånd från kompis','Avbryt om det gör ont i nacken'],'ring','brygga'),
 W('hoftupp','Höftlyft för de yngsta','Fall och brygga',K5,5,HG,['Ligg på rygg med fötterna i mattan','Lyft rumpan högt som en bro','Låt en kompis krypa under bron'],['Axlarna och huvudet ligger kvar i mattan','Ingen vikt på nacken'],'ring'),
-W('bryggv','Brygga och vänd','Fall och brygga',U13,8,PR,['Starta på rygg i underläge med lätt motstånd','Brygga åt ena sidan för att skapa plats','Vänd dig till mage och res dig'],['Övre ligger lätt','Höften gör jobbet, inte nacken'],'p 48 28;o 52 32','brygga'),
+W('bryggv','Brygga och vänd','Fall och brygga',U13,8,PR,['Starta på rygg i underläge med lätt motstånd','Brygga åt ena sidan för att skapa plats','Vänd dig till mage och res dig'],['Övre ligger lätt','Höften gör jobbet, inte nacken'],'p 48 28;o 52 32'),
 W('urfall','Ta dig ur hållningen','Fall och brygga',B7,8,PR,['Övre håller med halv kraft','Undre räkar ut höften och får in ett knä','Vänd upp på mage och ställ dig i parterr'],['Aldrig platt på rygg','Vänd mot kompisen'],'p 48 27;o 53 32;r 53 34 64 42'),
 /* Situation */
 W('sitkna','Start på knä','Situationsbrottning',B7,8,PR,['Båda börjar på knä med lätt grepp','Brottas i 30 sekunder till någon hamnar på rygg','Byt kompis varje omgång'],['Håll om kroppen, inte halsen','Tacka varandra efteråt'],'tre'),
 W('sitkram','Kom loss ur kramen','Situationsbrottning',K5,6,PR,['Den ena kramar om bakifrån på knä','Den andra försöker ta sig loss inom 15 sekunder','Byt roller'],['Lagom hårt','Använd hela kroppen, inte fingrarna'],'tre'),
-W('sitett','Första poängen vinner','Situationsbrottning',B7,8,PR,['Starta stående i stans','Först till en nedtagning vinner','Ny kompis efter varje omgång'],['Våga attackera först','Mjukt ner'],'tre','skott'),
+W('sitett','Första poängen vinner','Situationsbrottning',B7,8,PR,['Starta stående i stans','Först till en nedtagning vinner','Ny kompis efter varje omgång'],['Våga attackera först','Mjukt ner'],'tre','dubbel'),
 W('sitben','Start med benet fångat','Situationsbrottning',B9,8,PR,['A börjar med enkelt benfäste','Brottas i 30 sekunder till nedtagning eller frigörelse','Byt roller, tre omgångar var'],['Full fart från start','Räkna poängen högt'],'tre','enkel'),
 W('sitparterr','Trettio sekunder parterr','Situationsbrottning',B9,8,PR,['Starta i parterr','Övre försöker vända, undre försöker komma upp','30 sekunder, sedan byte'],['Första fem sekunderna avgör','Fortsätt med nästa vändning'],'tre','rulle'),
 W('kant','Vid mattkanten','Situationsbrottning',U13,8,PR,['Starta en meter från ytterkanten','Den ena försöker trycka ut eller ta ner','Den andra försöker vända sig in mot mitten'],['Cirkla ut, backa inte rakt','Känn var linjen är'],'p 64 30;o 72 30;r 74 30 84 30','klinch'),
 W('sist30','Under med en poäng','Situationsbrottning',U13,10,PR,['A leder med en poäng','B har 30 sekunder på sig att vända matchen','Byt roller och prata om vad som fungerade'],['B: attackera direkt','A: fortsätt brottas, fega inte'],'par'),
 W('kungm','Vinnaren står kvar','Situationsbrottning',B9,10,'Grupper om 3–4',['Två brottas till första poängen','Vinnaren står kvar och nästa går in','Högst tre i rad, sedan byte'],['Jämna grupper i vikt','Snabba byten'],'mitt'),
-W('klinchs','Start i livtag','Situationsbrottning',U13,8,PR,['Starta bröst mot bröst med var sin arm under','Brottas till nedtagning eller 30 sekunder','Byt kompis'],['Höfterna nära','Vinn insidan först'],'tre','klinch'),
+W('klinchs','Start i livtag','Situationsbrottning',U13,8,PR,['Starta bröst mot bröst med var sin arm under','Brottas till nedtagning eller 30 sekunder','Byt kompis'],['Höfterna nära','Vinn insidan först'],'tre'),
 /* Match */
 W('korta','Korta matcher','Match',B7,12,PR,['En minut match med lätt domare','Vila en minut','Byt motståndare i samma viktgrupp'],['Tacka varandra före och efter','Prova det vi övat på idag'],'tre'),
 W('fulla','Full match med paus','Match',U13,18,PR,['Kör två perioder med 30 sekunders paus','Tränaren ger ett råd i pausen','Räkna poäng i appens matchklocka'],['Jämna par i vikt och erfarenhet','En plan för varje period'],'par'),
@@ -3369,7 +3393,7 @@ W('rund','Alla mot alla i smågrupp','Match',B9,18,'Grupper om 4',['Alla möter 
 W('stamatch','Bara stående','Match',B9,10,PR,['Match där bara nedtagningar räknas','Upp igen direkt efter varje poäng','Tre omgångar på en minut'],['Många attacker','Släpp direkt vid nedtagning'],'tre','klinch'),
 /* Lekar */
 W('svans','Ta svansen','Lekar',K5,6,HG,['Alla har ett band i byxlinningen bak','Ta så många svansar du kan','Den som tappar sin får en ny av tränaren'],['Låg stans','Ta bandet, inte tröjan'],'fri','',['Matta','Lagband']),
-W('sumo','Sumo i ringen','Lekar',B7,8,PR,['Starta i en ring på mattan','Tryck ut kompisen','Bäst av fem, byt sedan motståndare'],['Lågt med böjda knän','Tryck med bröst och händer, inte huvudet'],'p 46 30;o 54 30;r 56 30 72 30','klinch'),
+W('sumo','Sumo i ringen','Lekar',B7,8,PR,['Starta i en ring på mattan','Tryck ut kompisen','Bäst av fem, byt sedan motståndare'],['Lågt med böjda knän','Tryck med bröst och händer, inte huvudet'],'p 46 30;o 54 30;r 56 30 72 30'),
 W('knasumo','Knäsumo','Lekar',K5,6,PR,['Båda på knä på mattan','Försök få kompisen att nudda mattan med handen','Byt kompis ofta'],['Snälla händer','Krama i stället för att knuffa'],'tre'),
 W('haj','Hajen på mattan','Lekar',K5,8,HG,['En haj rör sig på knä i mitten','De andra kryper från sida till sida','Den som hålls kvar i tre sekunder blir haj'],['Alla kryper, ingen springer','Håll om kroppen, inte halsen'],'o 50 30;p 14 14;p 14 26;p 14 38;p 14 50;r 18 14 84 14;r 18 50 84 50'),
 W('brokull','Brokull','Lekar',B7,6,HG,['Två jagar','Den som blir tagen ställer sig i bro eller björnställning','Bli fri när någon kryper under'],['Stark bro','Hjälp varandra'],'fri'),
@@ -3381,9 +3405,9 @@ W('stafkrabba','Djurstafett i lag','Lekar',B7,8,'Två lag',['Björngång fram ti
 W('statyk','Statyerna','Lekar',K5,6,HG,['Alla rör sig till musik','När den tystnar: frys i brottarstans','Tränaren testar balansen med en lätt knuff'],['Böjda knän','Breda fötter'],'fri','stans',['Matta','Musik']),
 W('ryggr','Rygg mot rygg','Lekar',B7,6,PR,['Sitt rygg mot rygg','På signal: vänd om och försök komma bakom kompisen','Först till tre'],['Snabb höft','Börja sittande, inga skallar ihop'],'tre'),
 /* Fys */
-W('cirkel','Brottarcirkel','Brottarfys',U13,15,HG,['40 sekunder arbete och 20 sekunder vila','Armhävningar, sprawl, knäböj med kompis, plankan, räkgång','Två eller tre varv'],['Teknik även när du är trött','Knäböj med kompis bara med rak rygg'],'ring','sprawl'),
+W('cirkel','Brottarcirkel','Brottarfys',U13,15,HG,['40 sekunder arbete och 20 sekunder vila','Armhävningar, sprawl, knäböj med kompis, plankan, räkgång','Två eller tre varv'],['Teknik även när du är trött','Knäböj med kompis bara med rak rygg'],'ring','spr1'),
 W('cirkelb','Fyscirkel för barn','Brottarfys',B7,10,HG,['20 sekunder arbete och 20 sekunder vila','Björngång, grodhopp, plankan, krabbgång','Två varv med musik'],['Lek före prestation','Den egna kroppen räcker'],'ring'),
-W('sprawlt','Sprawlintervaller','Brottarfys',U13,8,HG,['20 sekunder stans med snabba fötter','På signal: sprawl och upp','10 sekunder vila, åtta omgångar'],['Höften ända ner','Behåll tempot i sista omgången'],'fri','sprawl'),
+W('sprawlt','Sprawlintervaller','Brottarfys',U13,8,HG,['20 sekunder stans med snabba fötter','På signal: sprawl och upp','10 sekunder vila, åtta omgångar'],['Höften ända ner','Behåll tempot i sista omgången'],'fri','spr1'),
 W('greppf','Greppstyrka med handduk','Brottarfys',U13,8,PR,['Håll varsin ände av en handduk','Dra i stans i 20 sekunder','Vila och byt hand'],['Axlarna ner','Rygg och ben jobbar'],'tre','',['Handduk']),
 W('bens','Benstyrka med kompis','Brottarfys',U13,10,PR,['Tio knäböj med kompisen på ryggen','Tio utfall utan vikt','Tre omgångar'],['Kompis i din egen vikt','Hoppa över vikten om formen brister'],'tre'),
 W('skotti','Skottintervaller','Brottarfys',B9,8,HG,['Fyra skottsteg över mattan i hög fart','Jogga tillbaka','Sex till åtta omgångar'],['Djupa steg','Rak rygg ända till slutet'],'led','skott'),
@@ -5701,7 +5725,7 @@ function wrStart(){const lead=isLead();
 <details class="card" style="margin-top:12px"><summary><strong>Jag har en kod till en grupp</strong></summary><div class="row nowrap" style="margin-top:10px"><input id="jcode" placeholder="T.ex. A1B2C3" autocapitalize="characters" autocomplete="off" aria-label="Kod"><button class="btn pri" data-act="tjoin">Gå med</button></div></details>`}
 /* teknikbilder: en ruta ur hologrammet, ritas först när den syns */
 const wCv=(h,sm)=>`<canvas class="whc" data-hx="${h}" width="${sm?200:400}" height="${sm?120:240}" role="img" aria-label="${esc((HOLO[h]||{}).n||'Teknik')}"></canvas>`;
-const wDraw=cv=>{const X=HOLO[cv.dataset.hx];if(!X||cv.dataset.d)return;cv.dataset.d='1';const fit=HFIT[cv.dataset.hx]||(HFIT[cv.dataset.hx]=holoFit(X)),W=cv.width,H=cv.height;try{holoDraw({cv,ctx:cv.getContext('2d'),X,fit,yaw:-0.4,t:X.tt||0,W,H,mini:true,k:W<300?1.5:2.4})}catch(e){}};
+const wDraw=cv=>{const X=HOLO[cv.dataset.hx];if(!X||cv.dataset.d)return;cv.dataset.d='1';const fit=HFIT[cv.dataset.hx]||(HFIT[cv.dataset.hx]=holoFit(X)),W=cv.width,H=cv.height;try{holoDraw({cv,ctx:cv.getContext('2d'),X,fit,yaw:X.yaw??-0.4,t:X.tt||0,W,H,mini:true,k:W<300?1.5:2.4})}catch(e){}};
 /* en bild per ruta, så att listan aldrig hackar */
 const wQ=[],wNext=()=>{const c=wQ[0];if(c&&c.isConnected)wDraw(c);wQ.shift();if(wQ.length)requestAnimationFrame(wNext)};
 const wIO='IntersectionObserver'in window?new IntersectionObserver(L=>L.forEach(e=>{if(e.isIntersecting){wIO.unobserve(e.target);wQ.push(e.target);if(wQ.length===1)requestAnimationFrame(wNext)}}),{rootMargin:'120px'}):null;
