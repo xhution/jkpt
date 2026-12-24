@@ -160,7 +160,7 @@ textarea{min-height:110px;font-size:14px}
 #vabar{position:fixed;left:0;right:0;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:#f2c200;color:#111;font:600 14px Barlow,sans-serif}
 #vabar .vab{display:flex;gap:4px;flex-wrap:wrap}#vabar button{border:0;border-radius:99px;padding:5px 10px;background:rgba(0,0,0,.12);color:#111;font:700 13px Barlow,sans-serif;cursor:pointer;min-height:32px}#vabar .vax{background:#111;color:#f2c200}
 body.vaon .top{padding-top:calc(env(safe-area-inset-top,0px) + 78px)}
-.vah{display:flex;flex-direction:column;padding:12px 0 6px}.vah small{color:var(--mut);font-size:13px}.varow{display:flex;gap:6px;padding-bottom:12px;flex-wrap:wrap}.varow .btn{flex:1}
+.vah{display:flex;flex-direction:column;padding:12px 0 6px}.vah small{color:var(--mut);font-size:13px}.varow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding-bottom:12px}.varow .btn{grid-column:span 2;padding:0 6px;width:100%}.varow .btn:nth-child(n+4){grid-column:span 3}
 .mchk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px;cursor:pointer}.mchk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
 .gear{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center}
 .wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}
