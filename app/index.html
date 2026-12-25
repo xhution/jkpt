@@ -777,7 +777,7 @@ function save(){lsSave();clearTimeout(fT);fT=setTimeout(flush,700)}
 function putSession(s){if(!PEND.w.includes(s.id))PEND.w.push(s.id);PEND.wd=PEND.wd.filter(x=>x!==s.id);save()}
 function delSession(id){H=H.filter(s=>s.id!==id);PEND.w=PEND.w.filter(x=>x!==id);if(!PEND.wd.includes(id))PEND.wd.push(id);save()}
 const stateOut=()=>{const o=JSON.parse(JSON.stringify(S));delete o.team;delete o._legacyTeam;return o};
-const teamBlob=t=>({...(t.sport?{sport:t.sport}:{}),players:t.players||[],drills:t.drills||[],fb:t.fb||[],season:t.season||{},tpl:t.tpl||[],score:t.score||{a:{n:'Lag Grön',p:0},b:{n:'Lag Gul',p:0}}});
+const teamBlob=t=>({...(t.sport?{sport:t.sport}:{}),...(t.ldb?{ldb:t.ldb}:{}),players:t.players||[],drills:t.drills||[],fb:t.fb||[],season:t.season||{},tpl:t.tpl||[],score:t.score||{a:{n:'Lag Grön',p:0},b:{n:'Lag Gul',p:0}}});
 const ck=e=>{if(e&&e.error)throw e.error;return e};
 async function flush(){
   if(!sb||!ME)return;if(writing){dirty=true;return}writing=true;
@@ -816,9 +816,10 @@ async function teamPull(force){
     const myRole=(me.data&&me.data.role)||'coach';let codes={};
     if(myRole!=='ledare'){const rc=await sb.rpc('team_codes',{t:TID});if(!rc.error&&rc.data&&rc.data[0])codes=rc.data[0];else{const o=await sb.from('teams').select('join_code').eq('id',TID).maybeSingle();if(o.data)codes={join_code:o.data.join_code}}}
     if(!force&&teamDirty())return;
-    S.team={...(d.sport?{sport:d.sport}:{}),name:tr.data.name,code:codes.join_code||'',lcode:codes.ledar_code||'',myRole,owner:tr.data.owner,players:d.players||[],drills:d.drills||[],fb:d.fb||[],season:d.season||{},tpl:d.tpl||[],score:d.score||{a:{n:'Lag Grön',p:0},b:{n:'Lag Gul',p:0}},sessions:sr.data.map(r=>r.data)};
+    S.team={...(d.sport?{sport:d.sport}:{}),...(d.ldb?{ldb:d.ldb}:{}),name:tr.data.name,code:codes.join_code||'',lcode:codes.ledar_code||'',myRole,owner:tr.data.owner,players:d.players||[],drills:d.drills||[],fb:d.fb||[],season:d.season||{},tpl:d.tpl||[],score:d.score||{a:{n:'Lag Grön',p:0},b:{n:'Lag Gul',p:0}},sessions:sr.data.map(r=>r.data)};
     lastTeam=JSON.stringify({n:S.team.name,b:teamBlob(S.team)});lastTS={};S.team.sessions.forEach(s=>lastTS[s.id]=JSON.stringify(s));
     lsSave();if(!busyUI()&&(tab==='lag'||tab==='hist'||tab==='idag'))render();
+    if(isW())setTimeout(ldbAuto,1500);
   }catch(e){console.warn(e)}
 }
 async function loadTeams(){if(realPl()){const r=await sb.rpc('player_teams');if(r.error){console.warn(r.error);TEAMS=[]}else TEAMS=r.data||[];return TEAMS}const r=await sb.from('teams').select('id,name,owner,created_at,sport:data->>sport').order('created_at');if(r.error)throw r.error;TEAMS=r.data||[];return TEAMS}
@@ -3726,8 +3727,8 @@ async function wimPdf(data){const L=await import('./pdf/pdf.min.mjs');L.GlobalWo
   for(let p=1;p<=d.numPages;p++){const it=(await (await d.getPage(p)).getTextContent()).items.filter(x=>x.str&&x.str.trim()).map(x=>({s:x.str.trim(),x:x.transform[4],y:x.transform[5]})).sort((a,b)=>b.y-a.y||a.x-b.x),R=[];for(const x of it){const q=R[R.length-1];if(q&&Math.abs(q.y-x.y)<3)q.i.push(x);else R.push({y:x.y,i:[x]})}t+=R.map(q=>q.i.sort((a,b)=>a.x-b.x).map(x=>x.s).join(' ')).join('\n')+'\n'}
   d.destroy();return t}
 /* allt som hämtats, per brottare */
-function wimAll(){const M=new Map();for(const C of WIM.comps){for(const x of C.res.concat(C.bouts)){const k=norm(x.n);let o=M.get(k);if(!o)M.set(k,o={n:x.n,age:0,k:'',c:new Set(),b:0});if(x.age>o.age){o.age=x.age;o.k=x.k.replace(/ \d+ kg$/,'')}o.c.add(C.id)}C.bouts.forEach(x=>M.get(norm(x.n)).b++)}
-  const have=new Map(T().players.map(p=>[norm(p.n),p.id]));return [...M.entries()].map(([key,o])=>({key,...o,cn:o.c.size,id:have.get(key)||''})).filter(o=>o.id||o.age>=WIM.age).sort((a,b)=>a.n.localeCompare(b.n,'sv'))}
+function wimAll(w=WIM){const M=new Map();for(const C of w.comps){for(const x of C.res.concat(C.bouts)){const k=norm(x.n);let o=M.get(k);if(!o)M.set(k,o={n:x.n,age:0,k:'',c:new Set(),b:0});if(x.age>o.age){o.age=x.age;o.k=x.k.replace(/ \d+ kg$/,'')}o.c.add(C.id)}C.bouts.forEach(x=>M.get(norm(x.n)).b++)}
+  const have=new Map(T().players.map(p=>[norm(p.n),p.id]));return [...M.entries()].map(([key,o])=>({key,...o,cn:o.c.size,id:have.get(key)||''})).filter(o=>o.id||o.age>=w.age).sort((a,b)=>a.n.localeCompare(b.n,'sv'))}
 function wimList(){const w=WIM;if(!w.comps.length)return '';w.list=wimAll();const N=w.list.filter(x=>!w.off.has(x.key)).length;
   if(!w.list.length)return `<p class="mut">Hittade inga brottare från ${esc(w.club)} i den åldern. Prova en lägre klass eller kontrollera klubbnamnet.</p>`;
   return `<h3 style="margin:4px 0 8px">${w.list.length} brottare · ${w.comps.length} ${w.comps.length===1?'tävling':'tävlingar'}</h3><div class="card" style="padding:4px 14px">${w.list.map((x,i)=>`<label class="prow" style="grid-template-columns:28px minmax(0,1fr)"><input type="checkbox" data-wi="${i}"${w.off.has(x.key)?'':' checked'} style="width:20px;height:20px"><span style="padding:4px 0">${esc(x.n)}<br><span class="mut sm">${esc(x.k)} · ${x.cn} ${x.cn===1?'tävling':'tävlingar'} · ${x.b} ${x.b===1?'match':'matcher'}${x.id?' · finns redan':''}</span></span></label>`).join('')}</div><button class="btn pri big" style="margin-top:12px" data-act="wimadd"${N?'':' disabled'}>Lägg in ${N} brottare</button><p class="mut sm">Har du redan lagt in en tävling uppdateras den, den blir inte dubbel. Egna matcher du skrivit in rörs inte.</p>`}
@@ -3746,17 +3747,49 @@ function wimOpen(){const y=new Date().getFullYear();WIM={club:'Väsby',age:13,of
 const wimUp=()=>{const e=$('#wil');if(e)e.innerHTML=wimList()},wimSay=x=>{const e=$('#wis');if(e)e.innerHTML=x?`<p class="mut" style="margin:0">${esc(x)}</p>`:''};
 async function wimCall(body){if(!sb||!TID)throw Error('Logga in först');const {data,error}=await sb.functions.invoke('hamta-resultat',{body:{team:TID,...body}});if(error){let m='';const c=error.context;if(error.name==='FunctionsFetchError'||(c&&c.status===404))m='Lägg in funktionen hamta-resultat i Supabase först.';else{try{m=(await c.json()).error||''}catch(e){}}throw Object.assign(Error(m||'Kunde inte hämta just nu.'),{stop:/funktionen|Inte inloggad|Bara gruppens/.test(m)})}return data}
 const wimId=u=>{let h=5381;for(const c of u.replace(/^https?:\/\/(www\.)?[^/]+(\/Turniere)?/i,'').toLowerCase())h=(h*33^c.charCodeAt(0))>>>0;return 'ldb'+h.toString(36)};
-async function wimGet(c){const d=await wimCall({action:'get',url:c.url,club:WIM.club});if(d.none)return null;let res=wimParse(d.tab||'',WIM.club),bouts=[];if(d.beg){const b=Uint8Array.from(atob(d.beg),x=>x.charCodeAt(0));bouts=wimBouts(await wimPdf(b),WIM.club)}
+async function wimGet(c,club=WIM.club){const d=await wimCall({action:'get',url:c.url,club});if(d.none)return null;let res=wimParse(d.tab||'',club),bouts=[];if(d.beg){const b=Uint8Array.from(atob(d.beg),x=>x.charCodeAt(0));bouts=wimBouts(await wimPdf(b),club)}
   return res.length||bouts.length?{...c,id:wimId(c.url),title:c.title||d.title||'Tävling',res,bouts}:null}
 async function wimRun(L){const w=WIM,run=++w.run;let bad=0,n=0;w.comps=[];w.off.clear();wimUp();const b=$('#wigo');if(b)b.disabled=true;
   const alive=()=>WIM===w&&w.run===run&&!$('#sheet').hidden;let stop='';const Q=L.slice();
   const work=async()=>{while(Q.length&&alive()&&!stop){const c=Q.shift();try{const x=await wimGet(c);if(x&&alive())w.comps.push(x)}catch(e){console.warn(c.url,e);bad++;if(e.stop)stop=e.message}n++;if(alive())wimSay(`Hämtar… ${n} av ${L.length} tävlingar. Låt sidan vara öppen.`)}};
   await Promise.all([work(),work()]);if(!alive())return;if(b)b.disabled=false;w.comps.sort((a,b)=>a.date.localeCompare(b.date));wimSay(stop||(bad?`${bad} ${bad===1?'tävling':'tävlingar'} gick inte att hämta.`:w.comps.length?'':`Hittade inget om ${w.club} där.`));wimUp()}
+/* lägger in eller uppdaterar en tävling. Det Liga-DB säger gäller för hämtade matcher, egna matcher rörs inte. Svar: 0 inget, 1 oförändrad, 2 ändrad, 3 ny */
+const wimSig=s=>[...(s.pl||[]),...bmL(s)].map(o=>Object.keys(o).filter(k=>o[k]!=null).sort().map(k=>k+'='+o[k]).join('|')).sort().join('\n');
+function wimPut(c,ids){if(!c.date)return 0;const t=T(),of=x=>ids.get(norm(x.n)),pl=c.res.filter(of).map(x=>({p:of(x),k:x.k,n:x.pl,of:x.of})),bm=c.bouts.filter(of).map((x,i)=>({id:c.id+'_'+i.toString(36),p:of(x),w:x.w,us:x.us,them:x.them,t:x.t,o:x.o,oc:x.oc,k:x.k,tm:x.tm}));
+  let s=t.sessions.find(q=>q.id===c.id);if(!pl.length&&!bm.length&&!s)return 0;const nw=!s,was=s?wimSig(s):'',had=s?{pl:s.pl,bm:s.bm}:null;if(nw){s={id:c.id,type:'match',date:c.date,time:'09:00',place:c.place||'',title:c.title,opp:'',blocks:[],att:[],note:''};t.sessions.push(s)}
+  const P2=new Set(ids.values()),mine=q=>!P2.has(q.p);s.src=c.url;if(c.res.length)s.pl=(s.pl||[]).filter(mine).concat(pl);if(c.bouts.length)s.bm=bmL(s).filter(q=>mine(q)||!q.id.startsWith(c.id+'_')).concat(bm);
+  if(nw)return 3;if(wimSig(s)!==was)return 2;for(const k of ['pl','bm'])if(had[k])s[k]=had[k];else if(!s[k]||!s[k].length)delete s[k];return 1}
+/* automatisk kontroll mot Liga-DB: en gång om dagen när en tränare har gruppen öppen. Nya tävlingar läggs in, de senaste veckornas läses om eftersom listorna rättas. Nya namn läggs aldrig in av sig själva. */
+let LDB=null,ldbWait=0,ldbT=0;
+const ldbS=()=>T().sessions.filter(s=>s.type==='match'&&/^ldb/.test(s.id));
+const ldbOn=()=>{const t=S.team;return !!(t&&isW()&&!TRO()&&(t.ldb?t.ldb.on:ldbS().length))};
+const ldbDay=n=>isoDay(Date.now()-n*864e5);
+function ldbAuto(){if(!ldbOn()||LDB||(WIM&&!$('#sheet').hidden)||document.hidden||navigator.onLine===false||Date.now()<ldbWait)return;const l=S.team.ldb;if(l&&l.at===ldbDay(0))return;return ldbRun(false)}
+async function ldbRun(all){if(LDB||!TID||!isW()||TRO())return;const me=LDB={n:0,of:0},tid=TID,ok=()=>TID===tid&&!!S.team&&isW(),cfg=()=>{const t=T();return t.ldb||(t.ldb={on:1})};
+  let nw=0,ch=0,bad=0,stop='';const now=new Date(),y=now.getFullYear(),miss=new Set(),found=new Map();if(all)cfg().seen=[];const club=cfg().club||'Väsby',age=cfg().age??13;
+  try{ldbUp();const Y=new Set([y]);if(now.getMonth()<2)Y.add(y-1);if(all)ldbS().forEach(s=>Y.add(+s.date.slice(0,4)));
+    let Q=[];for(const yy of Y)Q=Q.concat((await wimCall({action:'list',year:yy})).list||[]);
+    const seen=new Set(cfg().seen||[]),skip=new Set(cfg().skip||[]),old=ldbDay(28);Q=[...new Map(Q.filter(c=>c.date<=ldbDay(0)).map(c=>[wimId(c.url),c]))].filter(([id,c])=>!skip.has(id)&&(c.date>=old||!seen.has(id)));me.of=Q.length;ldbUp();
+    const done=[],keep=()=>{if(!ok())return;const l=cfg();l.seen=[...new Set((l.seen||[]).concat(done.splice(0)))];save()};
+    const work=async()=>{while(Q.length&&ok()&&!stop){const [id,c]=Q.shift();try{const x=await wimGet(c,club);if(!ok())return;if(x){const ids=new Map(T().players.map(p=>[norm(p.n),p.id])),v=(cfg().skip||[]).includes(id)?0:wimPut(x,ids);if(v===3)nw++;if(v===2)ch++;
+          for(const o of wimAll({comps:[x],age}))if(!o.id&&!(cfg().no||[]).includes(wimId(o.key)))found.set(o.key,{n:o.n,k:o.k})}
+        if(c.date<old)done.push(id)}catch(e){console.warn(c.url,e);bad++;if(e.stop)stop=e.message}
+      me.n++;ldbUp();if(me.n%15===0)keep()}};
+    await Promise.all([work(),work()]);if(!ok())return;if(stop)throw Error(stop);keep();const l=cfg(),have=new Set(T().players.map(p=>norm(p.n)));
+    l.sug=[...new Map((l.sug||[]).map(x=>[norm(x.n),x]).concat([...found]))].filter(([k])=>!have.has(k)&&!(l.no||[]).includes(wimId(k))).map(x=>x[1]);
+    l.at=ldbDay(0);l.ts=Date.now();l.bad=bad;l.err='';save();if(nw||ch)toast([nw?`${nw} ${nw===1?'ny tävling':'nya tävlingar'}`:'',ch?`${ch} uppdaterade`:''].filter(Boolean).join(', ')+' från Liga-DB');else if(all)toast('Allt stämmer med Liga-DB')
+  }catch(e){console.warn(e);ldbWait=Date.now()+18e5;if(ok()){cfg().err=e.message||'Kunde inte hämta just nu.'}if(all)toast(e.message||'Kunde inte hämta just nu.')}
+  finally{LDB=null;if(ok()&&!busyUI()&&tab==='lag')render();else ldbUp()}}
+const ldbUp=()=>{const e=$('#ldbs');if(e)e.innerHTML=ldbTxt()};
+function ldbTxt(){if(LDB)return LDB.of?`Kontrollerar… ${LDB.n} av ${LDB.of} tävlingar`:'Kontrollerar…';const l=T().ldb||{},A=ldbS(),n=A.reduce((a,s)=>a+bmL(s).length,0),no=A.filter(s=>(s.pl||[]).length&&!bmL(s).length);
+  return `${l.ts?`Kontrollerad ${l.at===ldbDay(0)?'idag':esc(dday(l.at).toLocaleDateString('sv-SE',{day:'numeric',month:'long'}))} ${new Date(l.ts).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'})}`:'Inte kontrollerad än'} · ${A.length} ${A.length===1?'tävling':'tävlingar'}, ${n} ${n===1?'match':'matcher'}${l.err?`<br>${esc(l.err)}`:l.bad?`<br>${l.bad} ${l.bad===1?'tävling':'tävlingar'} svarade inte, prövas igen nästa gång.`:''}${no.length?`<br>Bara placeringar, inga matcher: ${no.slice(0,5).map(s=>esc(s.title)).join(', ')}${no.length>5?' med flera':''}`:''}`}
+function ldbCard(){const l=T().ldb||{},on=ldbOn(),g=l.sug||[];if(!T().ldb&&!ldbS().length)return '';
+  return `<section class="card" style="margin-top:10px"><label style="display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:44px"><strong>Uppdatera från Liga-DB automatiskt</strong><input type="checkbox" id="ldbon"${on?' checked':''} style="width:24px;height:24px;flex:none;accent-color:var(--acc)"></label><p class="mut sm" id="ldbs" role="status" style="margin:4px 0 10px">${ldbTxt()}</p>${g.length?`<div style="border-top:1px solid var(--line);padding:10px 0"><strong>${g.length} ${g.length===1?'ny brottare':'nya brottare'} hittade</strong>${g.map((x,i)=>`<div class="row nowrap" style="margin-top:8px;align-items:center"><span style="flex:1;min-width:0">${esc(x.n)}<br><span class="mut sm">${esc(x.k)}</span></span><button class="btn" data-act="ldbno" data-i="${i}">Nej</button><button class="btn pri" data-act="ldbyes" data-i="${i}">Lägg till</button></div>`).join('')}</div>`:''}<button class="btn" style="width:100%" data-act="ldball">Kontrollera alla tävlingar nu</button></section>`}
 function wimSave(){const w=WIM,t=T(),pick=w.list.filter(x=>!w.off.has(x.key)),ids=new Map(),z=Date.now().toString(36);let nw=0,cs=0;
   pick.forEach((x,i)=>{let id=x.id;if(!id){id='p'+z+i.toString(36);t.players.push({id,n:x.n});nw++}ids.set(x.key,id)});
-  for(const c of w.comps){if(!c.date)continue;const pl=c.res.filter(x=>ids.has(norm(x.n))).map(x=>({p:ids.get(norm(x.n)),k:x.k,n:x.pl,of:x.of})),bm=c.bouts.filter(x=>ids.has(norm(x.n))).map((x,i)=>({id:c.id+'_'+i.toString(36),p:ids.get(norm(x.n)),w:x.w,us:x.us,them:x.them,t:x.t,o:x.o,oc:x.oc,k:x.k,tm:x.tm}));if(!pl.length&&!bm.length)continue;cs++;
-    let s=t.sessions.find(q=>q.id===c.id);if(!s){s={id:c.id,type:'match',date:c.date,time:'09:00',place:c.place||'',title:c.title,opp:'',blocks:[],att:[],note:''};t.sessions.push(s)}
-    const P2=new Set(ids.values()),mine=q=>!P2.has(q.p);s.src=c.url;s.pl=(s.pl||[]).filter(mine).concat(pl);s.bm=bmL(s).filter(q=>mine(q)||!q.id.startsWith(c.id+'_')).concat(bm)}
+  const L=t.ldb||(t.ldb={on:1});if(L.club!==w.club)L.seen=[];if(nw)L.seen=[];L.club=w.club;L.age=w.age;
+  L.no=[...new Set((L.no||[]).concat(w.list.filter(x=>w.off.has(x.key)&&!x.id).map(x=>wimId(x.key))))].filter(q=>!pick.some(x=>wimId(x.key)===q));L.sug=(L.sug||[]).filter(x=>!ids.has(norm(x.n))&&!L.no.includes(wimId(norm(x.n))));L.skip=(L.skip||[]).filter(q=>!w.comps.some(c=>c.id===q));
+  for(const c of w.comps)if(wimPut(c,ids))cs++;
   save();closeSheet();WIM=null;render();toast(`${nw} nya brottare, ${cs} ${cs===1?'tävling':'tävlingar'} inlagda`)}
 /* en brottares sida */
 const wpK=(pl,k)=>{const x=pl.find(q=>!k||q.k===k)||pl[0];return x?`${x.n?(x.n<=3?['🥇','🥈','🥉'][x.n-1]+' ':'')+x.n+':a'+(x.of?' av '+x.of:''):'Ej placerad'} · ${esc(x.k)}`:''};
@@ -3770,7 +3803,7 @@ function spelView(){
   const t=T(),own=isOwn(),adm=PROF&&PROF.role==='admin';
   const codes=own?`<details class="card" style="margin-top:10px"><summary><strong>Bjud in med kod</strong></summary><div style="margin-top:10px"><p style="margin:0 0 8px">Kod för <b>tränare</b>: <b class="code">${esc(t.code||'')}</b></p><div class="row"><button class="btn" data-act="tcopy">Kopiera kod</button><button class="btn" data-act="tnewcode">Ny kod</button></div><p class="mut sm">Tränare kan ändra pass, ${WO('spelare','brottare')} och allt i ${WO('laget','gruppen')}.</p>${t.lcode?`<p style="margin:14px 0 8px">Kod för <b>ungdomsledare</b>: <b class="code">${esc(t.lcode)}</b></p><div class="row"><button class="btn" data-act="tlcopy">Kopiera kod</button><button class="btn" data-act="tlnewcode">Ny kod</button></div><p class="mut sm">Ungdomsledare ser allt och är med i chatten, men kan inte ändra något.</p>`:''}<p class="mut sm" style="margin-bottom:0">De loggar in med sitt konto och skriver koden under Lag.</p></div></details>`:'';
   const nfb=((t.fb)||[]).length;
-  return `<h2 style="margin-top:6px">${WO('Spelare','Brottare')} <span class="mut sm" style="font-family:Barlow">${t.players.length} st</span></h2><div class="row nowrap"><input id="tpn" placeholder="Förnamn" aria-label="${WO('Spelarens','Brottarens')} namn" autocomplete="off"><button class="btn pri" data-act="tpadd">Lägg till</button></div>${isW()&&!TRO()?`<button class="btn" style="margin-top:10px;width:100%" data-act="wimp">Hämta brottare och resultat från Liga-DB</button>`:''}
+  return `<h2 style="margin-top:6px">${WO('Spelare','Brottare')} <span class="mut sm" style="font-family:Barlow">${t.players.length} st</span></h2><div class="row nowrap"><input id="tpn" placeholder="Förnamn" aria-label="${WO('Spelarens','Brottarens')} namn" autocomplete="off"><button class="btn pri" data-act="tpadd">Lägg till</button></div>${isW()&&!TRO()?`<button class="btn" style="margin-top:10px;width:100%" data-act="wimp">Hämta brottare och resultat från Liga-DB</button>${ldbCard()}`:''}
 <div class="card" style="margin-top:10px;padding:4px 14px">${t.players.length?t.players.map(p=>`<div class="prow" style="grid-template-columns:minmax(0,1fr) 36px"><span class="pnm"><span class="cav sm">${esc((p.n[0]||'?').toUpperCase())}</span>${isW()?`<button class="btn txt wpn" data-act="wpopen" data-id="${esc(p.id)}">${esc(p.n)}</button>`:esc(p.n)}</span><button class="x" data-act="tprm" data-id="${esc(p.id)}" aria-label="Ta bort ${esc(p.n)}">×</button></div>`).join(''):`<p class="mut">Inga ${WO('spelare','brottare')} än. Skriv ett namn ovan.</p>`}</div>
 <h2>Ledare</h2><div class="card"><div id="tpeople"><p class="mut">Laddar…</p></div>${own||adm?`<button class="btn" style="margin-top:10px;width:100%" data-act="taddm">+ Lägg till tränare eller ungdomsledare</button>`:''}</div>${codes}
 ${TRO()?'':plCard()}
@@ -3800,7 +3833,7 @@ const TACT={
     const rep=+(v('tf-rep')||1),type=b.dataset.type;let first=null;
     for(let w=0;w<rep;w++){const d=dday(date);d.setDate(d.getDate()+7*w);const ns={id:'t'+Date.now().toString(36)+w+Math.random().toString(36).slice(2,5),type,date:isoDay(d),time,place:v('tf-place'),title:v('tf-title')||(type==='match'?WO('Match','Tävling'):'Träning'),opp:v('tf-opp'),blocks:tplBlocks(type),att:[],note:''};t.sessions.push(ns);if(!first)first=ns}
     save();closeSheet();tOpen=rep===1?first.id:null;render();toast(rep>1?`${rep} pass inlagda`:'Passet är inlagt')},
-  tdel:()=>ask('Radera passet','Passet tas bort ur planeringen.','Radera',()=>{const t=T();t.sessions=t.sessions.filter(x=>x.id!==tOpen);tOpen=null;save();render()}),
+  tdel:()=>ask('Radera passet','Passet tas bort ur planeringen.','Radera',()=>{const t=T();t.sessions=t.sessions.filter(x=>x.id!==tOpen);if(/^ldb/.test(tOpen)){const l=t.ldb||(t.ldb={on:1});l.skip=(l.skip||[]).concat(tOpen)}tOpen=null;save();render()}),
   tbmin:(b,i)=>{const s=curS();s.blocks[i].min=Math.max(0,num(s.blocks[i].min)+(+b.dataset.v));save();render()},
   tbdel:(b,i)=>{const s=curS();ask('Ta bort block',`Ta bort ”${s.blocks[i].n}”?`,'Ta bort',()=>{s.blocks.splice(i,1);save();render()})},
   tbadd:()=>{const s=curS();s.blocks.push({n:'Nytt block',min:10,dr:[]});save();render()},
@@ -3818,18 +3851,22 @@ const TACT={
   tdrrm:b=>ask('Ta bort övning','Övningen tas bort ur banken och ur planerade pass.','Ta bort',()=>{const t=T(),id=b.dataset.id;t.drills=t.drills.filter(x=>x.id!==id);t.sessions.forEach(s=>s.blocks.forEach(x=>x.dr=x.dr.filter(y=>y!==id)));save();render()}),
   tsc:b=>{const o=T().score[b.dataset.k];o.p=Math.max(0,num(o.p)+(+b.dataset.v));save();render()},
   tscreset:()=>ask('Nollställ poäng','Båda lagen får 0 poäng.','Nollställ',()=>{const sc=T().score;sc.a.p=0;sc.b.p=0;save();render()}),
-  tpadd:()=>{const n=$('#tpn').value.trim();if(!n)return;T().players.push({id:'p'+Date.now().toString(36),n});save();render();setTimeout(()=>{const e=$('#tpn');e&&e.focus()},0)},
+  tpadd:()=>{const n=$('#tpn').value.trim();if(!n)return;T().players.push({id:'p'+Date.now().toString(36),n});if(T().ldb){T().ldb.seen=[];T().ldb.at=''}save();render();setTimeout(()=>{const e=$('#tpn');e&&e.focus()},0)},
   wimp:()=>wimOpen(),
+  ldball:()=>{if(LDB){toast('Kontrollen pågår redan');return}ldbRun(true)},
+  ldbyes:b=>{const t=T(),x=t.ldb.sug.splice(+b.dataset.i,1)[0];if(!x)return;if(!t.players.some(p=>norm(p.n)===norm(x.n)))t.players.push({id:'p'+Date.now().toString(36),n:x.n});t.ldb.seen=[];save();render();clearTimeout(ldbT);ldbT=setTimeout(()=>ldbRun(false),2500);toast(x.n+' tillagd, resultaten hämtas')},
+  ldbno:b=>{const l=T().ldb,x=l.sug.splice(+b.dataset.i,1)[0];if(!x)return;l.no=(l.no||[]).concat(wimId(norm(x.n)));save();render()},
   wimyear:async()=>{const y=+$('#wiy').value,b=$('#wigo');WIM.club=$('#wic').value.trim();b.disabled=true;wimSay('Hämtar listan över tävlingar…');const w=WIM;try{const d=await wimCall({action:'list',year:y}),L=(d.list||[]).filter(x=>x.date<=isoDay(Date.now()));if(WIM!==w)return;if(!L.length){b.disabled=false;wimSay('Inga tävlingar hittades för '+y+'.');return}await wimRun(L)}catch(e){if(WIM===w){b.disabled=false;wimSay(e.message)}}},
   wimone:()=>{const u=$('#wiu').value.trim(),m=/\/(\d{2})(\d{2})(\d{2})_([^/]*)\/index[A-Z]{3}\.htm$/i.exec(u);WIM.club=$('#wic').value.trim();if(!m){wimSay('Klistra in länken till tävlingens startsida. Den slutar på indexSWE.htm.');return}wimRun([{url:u,date:`20${m[1]}-${m[2]}-${m[3]}`,title:'',place:''}])},
   wimadd:()=>{if(WIM&&WIM.list.length)wimSave()},
   wpopen:b=>{const p=T().players.find(x=>x.id===b.dataset.id);if(p)openSheet(p.n,wpHtml(p.id,b.dataset.y||''))},
-  tprm:b=>{const p=T().players.find(x=>x.id===b.dataset.id);ask(WO('Ta bort spelare','Ta bort brottare'),`Ta bort ${p?p.n:WO('spelaren','brottaren')}?`,'Ta bort',()=>{const t=T();t.players=t.players.filter(x=>x.id!==b.dataset.id);save();render()})}
+  tprm:b=>{const p=T().players.find(x=>x.id===b.dataset.id);ask(WO('Ta bort spelare','Ta bort brottare'),`Ta bort ${p?p.n:WO('spelaren','brottaren')}?`,'Ta bort',()=>{const t=T();t.players=t.players.filter(x=>x.id!==b.dataset.id);if(p&&isW()&&(t.ldb||ldbS().length)){const l=t.ldb||(t.ldb={on:1});l.no=(l.no||[]).concat(wimId(norm(p.n)))}save();render()})}
 };
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.tb!==undefined){const s=curS();if(s){s.blocks[+t.dataset.tb].n=t.value;save()}}
   else if(t.id==='tnote'){const s=curS();if(s){s.note=t.value;save()}}
   else if(t.dataset.tr){const s=curS();if(s){s.res=s.res||{};s.res[t.dataset.tr]=t.value;save()}}
+  else if(t.id==='ldbon'){const x=T(),l=x.ldb||(x.ldb={});l.on=t.checked?1:0;save();render();if(l.on)setTimeout(ldbAuto,800)}
   else if(t.id==='tname'){T().name=t.value;save()}
   else if(t.dataset.ts){T().score[t.dataset.ts].n=t.value;save()}
   else if(t.id==='tq')fillTq(t.value);
@@ -5711,7 +5748,7 @@ Object.assign(PACT,{
   tmore:()=>{const s=curS();if(!s)return;openSheet('Passet',`<div class="stack">${TRO()?'':`<button class="arow" data-act="tedit"><span><strong>Ändra datum, tid och plats</strong></span><span class="chev">›</span></button>`}<button class="arow" data-act="remone"><span><strong>🔔 Lägg i min kalender</strong><small>Med påminnelse</small></span><span class="chev">›</span></button>${TRO()?'':`<button class="arow" data-act="tplsave"><span><strong>⭐ Spara som mall</strong><small>Återanvänd upplägget</small></span><span class="chev">›</span></button><button class="arow" data-act="tcsesssend" data-id="${esc(s.id)}"><span><strong>Dela i lagchatten</strong></span><span class="chev">›</span></button><button class="btn txt" style="color:var(--red)" data-act="tdel">Radera passet</button>`}</div>`)},
   tfb:b=>{const s=T().sessions.find(x=>x.id===b.dataset.id)||curS();if(!s)return;if(s.type==='match'){tOpen=s.id;PACT.mfb();return}fbOpen(null,{kind:'tr',date:s.date,title:s.title||''})},
   ttac:()=>{tSub='chatt';tOpen=null;render();setTimeout(()=>{PACT.tcdraw&&PACT.tcdraw()},80)},
-  tspt:()=>isW()?openSheet('Matchstatistik',bmStats()):openSheet('Speltid',ptimeHtml()),
+  tspt:b=>isW()?openSheet('Matchstatistik',bmStats(b&&b.dataset.y)):openSheet('Speltid',ptimeHtml()),
   tchelp:()=>openSheet('Det här kan du göra i chatten',`<div class="stack">${CHATHELP.map(([i,h,d])=>`<div class="chh"><span aria-hidden="true">${i}</span><div><b>${h}</b><small>${d}</small></div></div>`).join('')}<a class="btn" href="/guide/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">📲 Lathund: aviseringar</a><button class="btn pri" data-act="shclose">Okej</button></div>`),
   tchelpx:()=>{lsSet('jk.tchelp',1);const c=document.querySelector('.tchelp');if(c)c.remove()}
 });
@@ -5928,9 +5965,9 @@ function bmForm(){const t=T(),f=BMF;return `<div class="stack"><label class="pf"
   <label class="pf"><span>Motståndare eller klubb (valfritt)</span><input id="bmo" value="${esc(f.o)}"></label>
   <button class="btn pri big" data-act="bmsave">Spara matchen</button>${f.id?'<button class="btn txt" style="color:var(--red)" data-act="bmdel">Ta bort matchen</button>':''}</div>`}
 const bmRead=()=>{const v=id=>{const e=$('#'+id);return e?e.value.trim():''};const n=x=>x===''?'':String(Math.max(0,Math.round(num(x))));Object.assign(BMF,{p:v('bmp'),us:n(v('bmus')),them:n(v('bmth')),t:v('bmt'),o:v('bmo').slice(0,60)})};
-function bmStats(){const t=T(),yr=String(new Date().getFullYear()),ss=t.sessions.filter(s=>s.type==='match'&&s.date.slice(0,4)===yr),A=ss.flatMap(bmL);if(!t.players.length)return '<p class="mut">Lägg till brottare först.</p>';
-  const R=t.players.map(p=>{const L=A.filter(b=>b.p===p.id);return {p,n:L.length,v:L.filter(b=>b.w).length,f:L.filter(b=>b.w&&b.t==='Fall').length}}).sort((a,b)=>b.n-a.n||a.p.n.localeCompare(b.p.n,'sv'));
-  const g='style="grid-template-columns:minmax(0,1fr) 62px 86px 46px"';return `<p class="mut sm" style="margin:0 0 8px">${A.length} matcher på ${ss.length} tävlingar ${yr}</p><div class="ptgrid ptgh" ${g}><span>Brottare</span><span>Matcher</span><span>Vinst–förl.</span><span>Fall</span></div>${R.map(x=>`<div class="ptgrid" ${g}><span>${esc(x.p.n)}</span><span>${x.n}</span><span>${x.n?x.v+'–'+(x.n-x.v):'–'}</span><span>${x.f}</span></div>`).join('')}<p class="mut sm" style="margin:8px 0 0">Matcherna förs in under varje tävling.</p>`}
+function bmStats(y){const t=T(),M=t.sessions.filter(s=>s.type==='match'&&(bmL(s).length||(s.pl||[]).length)),Y=[...new Set(M.map(s=>s.date.slice(0,4)))].sort().reverse(),yr=y&&Y.includes(y)?y:Y[0]||String(new Date().getFullYear()),ss=M.filter(s=>s.date.slice(0,4)===yr),A=ss.flatMap(bmL),P=ss.flatMap(s=>s.pl||[]);if(!t.players.length)return '<p class="mut">Lägg till brottare först.</p>';
+  const R=t.players.map(p=>{const L=A.filter(b=>b.p===p.id),m=n=>P.filter(x=>x.p===p.id&&x.n===n).length;return {p,n:L.length,v:L.filter(b=>b.w).length,f:L.filter(b=>b.w&&b.t==='Fall').length,m:[1,2,3].map((n,i)=>m(n)?['🥇','🥈','🥉'][i]+' '+m(n):'').filter(Boolean).join('  ')}}).sort((a,b)=>b.n-a.n||a.p.n.localeCompare(b.p.n,'sv'));
+  const g='style="grid-template-columns:minmax(0,1fr) 62px 86px 46px"';return `${Y.length>1?`<div class="chips">${Y.map(v=>`<button class="btn ${v===yr?'pri':''}" data-act="tspt" data-y="${v}">${v}</button>`).join('')}</div>`:''}<p class="mut sm" style="margin:0 0 8px">${A.length} ${A.length===1?'match':'matcher'} på ${ss.length} ${ss.length===1?'tävling':'tävlingar'} ${yr}</p><div class="ptgrid ptgh" ${g}><span>Brottare</span><span>Matcher</span><span>Vinst–förl.</span><span>Fall</span></div>${R.map(x=>`<div class="ptgrid" ${g}><span>${esc(x.p.n)}${x.m?`<br><span class="mut sm">${x.m}</span>`:''}</span><span>${x.n}</span><span>${x.n?x.v+'–'+(x.n-x.v):'–'}</span><span>${x.f}</span></div>`).join('')}<p class="mut sm" style="margin:8px 0 0">Resultat från Liga-DB och matcher du fört in själv.</p>`}
 /* matchklocka med poäng */
 let WC=null;const WCL=[60,90,120,180];
 const wcNew=()=>{const o=lsGet('jk.wc',{});return {len:WCL.includes(o.len)?o.len:120,st:o.st==='gr'?'gr':'fri',per:1,run:false,end:0,left:WCL.includes(o.len)?o.len:120}};
