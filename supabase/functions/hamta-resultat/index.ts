@@ -59,6 +59,53 @@ const plain = (h: string) => h.replace(/<[^>]*>/g, " ")
   .replace(/&(\w+);/g, (m, n) => ENT[n] ?? m).replace(/\s+/g, " ").trim();
 const hrefs = (h: string) => [...h.matchAll(/href\s*=\s*["']?([^"'\s>]+)/gi)].map((m) => m[1].replace(/&amp;/g, "&"));
 
+type Comp = { date: string; title: string; place: string; url: string };
+const LISTHOST = "www.ringerdb.de";
+function rows(html: string, base: URL, M: Map<string, Comp>) {
+  for (const row of html.split(/<tr\b/i).slice(1)) {
+    const link = hrefs(row).find((x) => /\/index[A-Z]{3}\.htm$/i.test(x));
+    if (!link) continue;
+    let url: string;
+    try { url = okUrl(new URL(link, base).href).href; } catch (_) { continue; }
+    const c = row.split(/<td\b/i).slice(1).map((x) => plain("<td" + x.split(/<\/td>/i)[0]));
+    const d = /(\d{1,2})\.(?:\s*-\s*\d{1,2}\.)?(\d{1,2})?\.?(\d{4})/.exec(c[0] || "");
+    const f = /\/(\d{2})(\d{2})(\d{2})_[^/]*\/index/i.exec(url); // mappen heter ÅÅMMDD_ort
+    const date = f ? `20${f[1]}-${f[2]}-${f[3]}` : d && d[2] ? `${d[3]}-${d[2].padStart(2, "0")}-${d[1].padStart(2, "0")}` : "";
+    if (!/^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])$/.test(date) || M.has(url)) continue;
+    M.set(url, { date, title: (c[1] || "Tävling").slice(0, 80), place: (c[2] || "").slice(0, 60), url });
+  }
+}
+const un = (s: string) => s.replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+// Läser alla sidor i en lista. Svar: hur många Liga-DB säger att det finns, -1 om sidan inte svarar.
+async function readList(adr: string, M: Map<string, Comp>): Promise<number> {
+  const first = await grab(adr);
+  if (!first) return -1;
+  let html = text(first.buf);
+  rows(html, first.url, M);
+  const tot = /(\d+)\s+till\s+(\d+)\s+av\s+(\d+)/.exec(plain(html).replace(/objekt/g, " "));
+  const all = tot ? Number(tot[3]) : 0, per = tot ? Number(tot[2]) - Number(tot[1]) + 1 : 0;
+  if (!all || per < 1 || first.url.hostname !== LISTHOST) return all;
+  for (let p = 2; p <= Math.min(12, Math.ceil(all / per)); p++) {
+    const L = [...html.matchAll(/<a\b[^>]*href\s*=\s*"([^"]*__doPostBack[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)].find((m) => plain(m[2]) === String(p));
+    const target = L && /__doPostBack\('([^']+)'/.exec(un(L[1]))?.[1];
+    if (!target) break;
+    const f = new URLSearchParams();
+    for (const m of html.matchAll(/<input\b[^>]*>/gi)) {
+      const at = (n: string) => { const x = new RegExp(`\\s${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(m[0]); return x ? un(x[1] ?? x[2] ?? "") : ""; };
+      if (at("name") && /^(hidden|text|)$/i.test(at("type"))) f.set(at("name"), at("value"));
+    }
+    f.set("__EVENTTARGET", target);
+    f.set("__EVENTARGUMENT", "");
+    const r = await fetch(first.url, { method: "POST", body: f, redirect: "manual", signal: AbortSignal.timeout(20000), headers: { "User-Agent": "JoachimKantolaPT/1.0 (+https://joachimkantola.se)" } });
+    if (!r.ok) { await r.body?.cancel(); break; }
+    html = text(new Uint8Array(await r.arrayBuffer()));
+    const before = M.size;
+    rows(html, first.url, M);
+    if (M.size === before) break;
+  }
+  return all;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Fel metod" }, 405);
@@ -72,27 +119,17 @@ Deno.serve(async (req) => {
     const { data: ok } = await db.rpc("is_team_editor", { t: b.team });
     if (!ok) return json({ error: "Bara gruppens tränare kan hämta resultat" }, 403);
 
-    // Alla svenska turneringar ett år
+    // Alla svenska turneringar ett år. Sidan visar 50 åt gången, så alla sidor läses.
     if (b.action === "list") {
       const y = Number(b.year);
       if (!Number.isInteger(y) || y < 2007 || y > 2100) return json({ error: "Fel år" }, 400);
-      const r = await grab(`https://www.ringerdb.de/se/turniere/turnieruebersicht.aspx?Saison=${y}&Land=SE&TurnierTyp=-1`);
-      if (!r) return json({ error: "Listan svarar inte just nu" }, 502);
-      const seen = new Set<string>(), out: { date: string; title: string; place: string; url: string }[] = [];
-      for (const row of text(r.buf).split(/<tr\b/i).slice(1)) {
-        const link = hrefs(row).find((x) => /\/index[A-Z]{3}\.htm$/i.test(x));
-        if (!link) continue;
-        let url: string;
-        try { url = okUrl(new URL(link, r.url).href).href; } catch (_) { continue; }
-        const c = row.split(/<td\b/i).slice(1).map((x) => plain("<td" + x.split(/<\/td>/i)[0]));
-        const d = /(\d{1,2})\.(?:\s*-\s*\d{1,2}\.)?(\d{1,2})?\.?(\d{4})/.exec(c[0] || "");
-        const f = /\/(\d{2})(\d{2})(\d{2})_[^/]*\/index/i.exec(url); // mappen heter ÅÅMMDD_ort
-        const date = f ? `20${f[1]}-${f[2]}-${f[3]}` : d && d[2] ? `${d[3]}-${d[2].padStart(2, "0")}-${d[1].padStart(2, "0")}` : "";
-        if (!/^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])$/.test(date) || seen.has(url)) continue;
-        seen.add(url);
-        out.push({ date, title: (c[1] || "Tävling").slice(0, 80), place: (c[2] || "").slice(0, 60), url });
-      }
-      return json({ list: out });
+      const adr = (typ: number) => `https://www.ringerdb.de/se/turniere/turnieruebersicht.aspx?Saison=${y}&Land=SE&TurnierTyp=${typ}`;
+      const M = new Map<string, Comp>();
+      const total = await readList(adr(-1), M);
+      if (total < 0) return json({ error: "Listan svarar inte just nu" }, 502);
+      // Reserv om bläddringen inte gav allt: samma lista uppdelad på turneringstyp
+      if (M.size && total > 50 && M.size <= 50) for (const typ of [0, 1, 2, 3, 5]) await readList(adr(typ), M).catch(() => 0);
+      return json({ list: [...M.values()], total: Math.max(total, M.size) });
     }
 
     // En turnering: resultatlista och alla matcher, bara om klubben var med
