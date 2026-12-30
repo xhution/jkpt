@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JoachimKantola PT</title>
-<meta name="description" content="Personlig tränare och kostrådgivare i Upplands Väsby och Märsta. Personlig träning på flera gym, onlinecoachning och en egen app för träning, kost, fotboll och brottning.">
+<meta name="description" content="Personlig tränare och kostrådgivare i Upplands Väsby och Märsta. Personlig träning på flera gym, onlinecoachning och en egen app för träning, kost och lag.">
 <link rel="icon" href="favicon-v2.png">
 <link rel="manifest" href="/app/manifest-v2.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v3.png">
@@ -72,6 +72,7 @@ h3{font-weight:700;font-size:26px}
 .sport .txt{padding:24px 26px 26px;display:flex;flex-direction:column;gap:12px}
 .vb{position:absolute;right:10px;top:10px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(10,10,10,.75);color:#fff;font:700 15px Barlow,sans-serif;cursor:pointer}
 .vb:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.more{margin:18px 0 0;padding:20px 26px;background:var(--card);border:1px solid var(--line);border-radius:18px;color:#d6d8cf}.more b{color:var(--ink)}
 .team{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:28px}
 .team p{margin:0;max-width:40em;color:#d6d8cf}
 /* sections */
@@ -218,13 +219,14 @@ footer img{width:36px;height:36px;vertical-align:middle;margin-right:10px}
 
 <section class="band" id="lag">
   <div class="wrap">
-    <div class="sh"><h2>Fotboll och <span class="acc">brottning</span></h2><p>Appen har en egen del för lag. Jag använder den själv som tränare.</p></div>
+    <div class="sh"><h2>För <span class="acc">laget</span></h2><p>Fotboll, brottning, hockey och innebandy har egna delar i appen.</p></div>
     <div class="sport">
       <div class="card"><div class="pic"><img src="img/app/fotboll.webp" alt="Fotbollsövningen Rondo 4 mot 1 ritad på en plan" width="784" height="588" loading="lazy"></div>
         <div class="txt"><h3>Fotboll</h3><ul><li>Över 1 000 övningar ritade på plan</li><li>Bygg träningar och följ en säsongsplan</li><li>Matcher, närvaro och chatt för ledarna</li></ul></div></div>
       <div class="card"><div class="pic"><video id="brv" src="img/app/brottning.mp4" poster="img/app/brottning.webp" width="720" height="540" muted loop playsinline preload="none" aria-label="Brottningstekniker visade av två 3D-figurer"></video><button class="vb" id="brb" type="button" aria-label="Spela filmen">▶</button></div>
         <div class="txt"><h3>Brottning</h3><ul><li>180 övningar, 130 av dem i par</li><li>Tekniker som benfäste, höftkast och rullning i 3D</li><li>Tävlingsresultat och statistik för varje brottare</li></ul></div></div>
     </div>
+    <p class="more"><b>Nytt: hockey och innebandy.</b> Omkring 100 övningar vardera, ritade på rink och plan, med laguppställning, byten och taktiktavla.</p>
     <div class="team"><p>Spelare och brottare kan få egna konton där de ser sitt schema och lagets träningar.</p><a class="btn" href="#kontakt">Fråga om lagdelen</a></div>
   </div>
 </section>
